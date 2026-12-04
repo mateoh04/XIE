@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { createClient } from '@supabase/supabase-js'
 
@@ -31,6 +31,13 @@ async function ready(origin, publicKey) {
     await setTimeout(1500)
   }
   throw new Error('Auth o Data API no respondieron en la instancia local.')
+}
+
+function executions(suites) {
+  return suites.flatMap(suite => [
+    ...(suite.specs ?? []).flatMap(spec => spec.tests),
+    ...executions(suite.suites ?? []),
+  ])
 }
 
 async function main() {
@@ -94,15 +101,25 @@ async function main() {
       }
     }
     // Only the public key and the ephemeral ordinary-account credentials reach Playwright.
-    run(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
+    const verification = spawnSync(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
       'tests/e2e/supabase-auth.spec.ts', '--reporter=json'], {
       env: browserEnvironment, stdio: ['ignore', 'ignore', 'ignore'],
     })
-    const report = JSON.parse(await readFile(reportPath, 'utf8'))
-    const tests = report.suites.flatMap(suite => suite.specs.flatMap(spec => spec.tests))
+    const reportText = await readFile(reportPath, 'utf8').catch(error => {
+      if (error.code === 'ENOENT') throw new Error('Falló el paso Playwright antes de generar su reporte.')
+      throw error
+    })
+    const report = JSON.parse(reportText)
+    const tests = executions(report.suites)
+    for (const test of tests) {
+      const result = test.results.at(-1)
+      const location = result?.error?.location
+      console.log(test.projectName + ': ' + (result?.status ?? 'not run') +
+        (location ? ' (' + basename(location.file) + ':' + location.line + ')' : ''))
+    }
     const projects = new Set(tests.filter(test => test.status === 'expected' &&
       test.results.some(result => result.status === 'passed')).map(test => test.projectName))
-    if (tests.length !== 2 || !projects.has('Chromium') || !projects.has('Móvil') ||
+    if (verification.status !== 0 || tests.length !== 2 || !projects.has('Chromium') || !projects.has('Móvil') ||
         report.stats.skipped !== 0 || report.stats.unexpected !== 0) {
       throw new Error('Deben pasar ambas ejecuciones autenticadas de Playwright sin omisiones.')
     }
