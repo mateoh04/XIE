@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { createClient } from '@supabase/supabase-js'
+import { verifySyncRpc } from './sync-rpc-tests.mjs'
 
 function localUrl(value, protocol, defaultPort) {
   const url = new URL(value)
@@ -59,6 +60,7 @@ async function main() {
   }
   await ready(api.origin, publicKey)
   run('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-f', 'tests/sql/tenant-rls.sql'], { env: dbEnvironment })
+  run('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-f', 'tests/sql/sync-protocol.sql'], { env: dbEnvironment })
 
   const admin = createClient(api.origin, adminKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const accounts = []
@@ -70,6 +72,7 @@ async function main() {
     accounts.push({
       email, password, user: data.user.id, organization: 'Organización ficticia ' + suffix + ' ' + randomUUID(),
       org: randomUUID(), aqueduct: randomUUID(), plant: randomUUID(), log: randomUUID(),
+      parameter: randomUUID(), dosage: randomUUID(), otherPlant: randomUUID(), otherParameter: randomUUID(),
     })
   }
   const sql = accounts.map(account => `
@@ -77,8 +80,12 @@ async function main() {
     insert into public.organization_members (organization_id, user_id, active) values ('${account.org}', '${account.user}', true);
     insert into public.aqueducts (id, organization_id, name) values ('${account.aqueduct}', '${account.org}', 'Acueducto ficticio');
     insert into public.plants (id, organization_id, aqueduct_id, name) values ('${account.plant}', '${account.org}', '${account.aqueduct}', 'PTAP ficticia');
-    insert into public.plant_parameters (organization_id, plant_id, code, label, unit)
-      values ('${account.org}', '${account.plant}', 'flow', 'Caudal', 'L/s');
+    insert into public.plants (id, organization_id, aqueduct_id, name)
+      values ('${account.otherPlant}', '${account.org}', '${account.aqueduct}', 'Otra PTAP ficticia');
+    insert into public.plant_parameters (id, organization_id, plant_id, code, label, unit, required) values
+      ('${account.parameter}', '${account.org}', '${account.plant}', 'flow', 'Caudal', 'L/s', true),
+      ('${account.dosage}', '${account.org}', '${account.plant}', 'dosage', 'Dosificación', 'mg/L', false),
+      ('${account.otherParameter}', '${account.org}', '${account.otherPlant}', 'flow', 'Caudal', 'L/s', false);
     insert into public.operation_logs (id, organization_id, aqueduct_id, plant_id, recorded_at, responsible_name)
       values ('${account.log}', '${account.org}', '${account.aqueduct}', '${account.plant}', now(), 'Operador ficticio');
   `).join('\n')
@@ -86,6 +93,13 @@ async function main() {
     env: dbEnvironment, input: 'begin;\n' + sql + '\ncommit;', stdio: ['pipe', 'ignore', 'pipe'],
   })
 
+  const query = sql => {
+    const result = spawnSync('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1'], {
+      env: dbEnvironment, input: sql + ';\n', encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    if (result.status !== 0) throw new Error('Falló el paso de verificación SQL del RPC.')
+    return JSON.parse(result.stdout)
+  }
   const directory = await mkdtemp(join(tmpdir(), 'xie-integration-'))
   const reportPath = join(directory, 'results.json')
   try {
@@ -128,12 +142,15 @@ async function main() {
     await unlink(reportPath).catch(error => { if (error.code !== 'ENOENT') throw error })
     await rmdir(directory)
   }
+  await verifySyncRpc({ origin: api.origin, publicKey, accounts, query, dbEnvironment })
 }
 
 try {
   await main()
 } catch (error) {
   // Keep credential-bearing service responses and browser reports out of logs.
+  const testLocation = error instanceof Error && error.stack?.match(/sync-rpc-tests\.mjs:\d+:\d+/)
+  if (testLocation) console.error('Comprobación RPC fallida en ' + testLocation[0])
   if (error instanceof Error && /^(Falló el paso |Se requiere |Inicia Supabase |La URL |Faltan claves |Auth o Data |No se pudo provisionar |Deben pasar )/.test(error.message)) {
     console.error(error.message)
   } else {

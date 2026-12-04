@@ -55,7 +55,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Start ephemeral Supabase with Auth and Data API
         run: supabase start >/dev/null 2>&1 || { echo 'Supabase local no pudo arrancar.'; exit 1; }
-      - name: Verify SQL policies and real client authentication
+      - name: Verify SQL policies, real authentication and atomic RPC
         run: npm run test:integration
       - name: Stop local stack
         if: always()

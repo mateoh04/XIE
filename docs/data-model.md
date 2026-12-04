@@ -1,5 +1,7 @@
 # Modelo de datos local
 
+El transporte remoto usa un contrato separado de IndexedDB. PostgreSQL identifica registros, mediciones y revisiones por organización y UUID, y almacena los acuses en `applied_operations`. [Modelo de transporte](sync-protocol.md)
+
 Dexie administra el esquema versionado de IndexedDB. La versión 1 tiene las siguientes tablas.
 
 | Tabla | Contenido e índices |

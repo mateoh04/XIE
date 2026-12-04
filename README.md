@@ -50,6 +50,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 ## Límites
 
+TASK-003.1 incorpora el [RPC transaccional PTAP](docs/sync-protocol.md). La interfaz de organizaciones sigue en consulta. La edición autenticada sin conexión y la reconciliación permanecen pendientes.
+
 La pestaña **Actions** y los **Checks** del PR muestran la regresión de la PWA y las pruebas con un stack Supabase local efímero. El aprovisionamiento de cuentas ficticias y los comandos de reproducción están en la [guía del backend](docs/backend.md).
 
 TASK-002 incorpora el acceso autenticado al catálogo de organizaciones asignadas. Para configurarlo y verificar RLS, consulta [backend multi-organización](docs/backend.md). Los registros locales de demostración se conservan al usar el acceso de organizaciones.
