@@ -47,9 +47,11 @@ En Windows puedes usar Docker Desktop y WSL 2. En esa plataforma instala las dep
 
 ## Requisitos para TASK-003
 
+TASK-003.2 habilita la edición en una [bóveda local protegida](local-workspace.md) tras comprobar la membresía. La API remota sigue usando sesiones de Supabase en memoria, el cliente conserva los cambios pendientes y no descarga registros operativos remotos.
+
 TASK-003.1 habilita `apply_operation_log` con comprobación de membresía, control de versión, transacción del agregado y recibo privado. La integración de CI también ejecuta el RPC con tokens ordinarios y verifica concurrencia y reversión. [Contrato del RPC](sync-protocol.md)
 
-El cliente autenticado conserva la sesión solo en memoria. Antes de habilitar edición autenticada sin conexión se requiere una estrategia para proteger las sesiones y aislar el almacenamiento local por organización. El protocolo de escritura de TASK-003 deberá validar el agregado de forma atómica, usar las claves de planta de cada medición, conservar las instantáneas y verificar membresía al aceptar una operación.
+TASK-003.3 debe enviar y reconciliar operaciones a partir de la bóveda, conservar las instantáneas y usar sesiones de Supabase vigentes para solicitudes remotas. PostgreSQL verifica de nuevo la membresía al aceptar una operación.
 
 ## Auditoría de dependencias
 

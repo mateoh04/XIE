@@ -6,6 +6,8 @@ Los cambios en el formulario se guardan como borrador local, separado de la bit�
 
 ## Protocolo remoto y cliente pendiente
 
+El modo autenticado incorpora desbloqueo offline, catálogo local y escritura cifrada. La cola conserva las operaciones pendientes y puede construir solicitudes del protocolo a partir de sus revisiones inmutables. El desbloqueo no inicia una sesión remota. [Espacio protegido](local-workspace.md)
+
 El servidor de TASK-003.1 acepta agregados completos mediante `apply_operation_log`. El cliente autenticado todavía debe unir cada operación con la revisión local por registro y versión, y conservar el mismo UUID al reintentar. La demostración sigue usando su cola local. [Protocolo y respuestas](sync-protocol.md)
 
 Cada operación tiene un UUID estable, la versión base esperada, la versión de destino y una copia completa del agregado registro-mediciones. Una creación real parte de base 0. Una corrección parte de la versión local anterior. Los ejemplos se inicializan sin outbox y llevan marca de demostración. Cualquier migración futura de ejemplos editados deberá decidir explícitamente si se excluyen o si se crea su agregado inicial en el servidor.

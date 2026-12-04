@@ -1,6 +1,8 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
@@ -39,6 +41,30 @@ function executions(suites) {
     ...(suite.specs ?? []).flatMap(spec => spec.tests),
     ...executions(suite.suites ?? []),
   ])
+}
+
+async function membershipFixture(query, account) {
+  const secret = randomBytes(32).toString('base64url')
+  const setActive = active => query(`with changed as (update public.organization_members set active=${active}
+    where organization_id='${account.org}' and user_id='${account.user}' returning 1) select to_jsonb(count(*)) from changed`)
+  const server = createServer((request, response) => {
+    if (request.method !== 'POST' || !['/' + secret + '/revoke', '/' + secret + '/restore'].includes(request.url)) {
+      response.writeHead(404).end()
+      return
+    }
+    try {
+      response.writeHead(setActive(request.url.endsWith('/restore')) === 1 ? 204 : 500).end()
+    } catch { response.writeHead(500).end() }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return {
+    url: 'http://127.0.0.1:' + server.address().port + '/' + secret,
+    close: async () => {
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+      setActive(true)
+    },
+  }
 }
 
 async function main() {
@@ -102,11 +128,13 @@ async function main() {
   }
   const directory = await mkdtemp(join(tmpdir(), 'xie-integration-'))
   const reportPath = join(directory, 'results.json')
+  const membership = await membershipFixture(query, accounts[0])
   try {
     const browserEnvironment = {
       ...process.env, XIE_AUTH_E2E: '1',
       VITE_SUPABASE_URL: api.origin, VITE_SUPABASE_PUBLISHABLE_KEY: publicKey,
       PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
+      XIE_TEST_MEMBERSHIP_FIXTURE: membership.url,
     }
     for (const [index, suffix] of ['A', 'B'].entries()) {
       const account = accounts[index]
@@ -115,10 +143,11 @@ async function main() {
       }
     }
     // Only the public key and the ephemeral ordinary-account credentials reach Playwright.
-    const verification = spawnSync(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
-      'tests/e2e/supabase-auth.spec.ts', '--reporter=json'], {
+    const verification = spawn(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
+      'tests/e2e/supabase-auth.spec.ts', 'tests/e2e/protected-workspace.spec.ts', '--reporter=json', '--workers=1'], {
       env: browserEnvironment, stdio: ['ignore', 'ignore', 'ignore'],
     })
+    const [exitCode] = await once(verification, 'exit')
     const reportText = await readFile(reportPath, 'utf8').catch(error => {
       if (error.code === 'ENOENT') throw new Error('Falló el paso Playwright antes de generar su reporte.')
       throw error
@@ -131,14 +160,15 @@ async function main() {
       console.log(test.projectName + ': ' + (result?.status ?? 'not run') +
         (location ? ' (' + basename(location.file) + ':' + location.line + ')' : ''))
     }
-    const projects = new Set(tests.filter(test => test.status === 'expected' &&
-      test.results.some(result => result.status === 'passed')).map(test => test.projectName))
-    if (verification.status !== 0 || tests.length !== 2 || !projects.has('Chromium') || !projects.has('Móvil') ||
+    const passed = tests.filter(test => test.status === 'expected' && test.results.some(result => result.status === 'passed'))
+    if (exitCode !== 0 || tests.length !== 4 ||
+        !['Chromium', 'Móvil'].every(project => passed.filter(test => test.projectName === project).length === 2) ||
         report.stats.skipped !== 0 || report.stats.unexpected !== 0) {
       throw new Error('Deben pasar ambas ejecuciones autenticadas de Playwright sin omisiones.')
     }
-    console.log('Supabase Auth y Data API: pasaron Chromium y Móvil.')
+    console.log('Supabase Auth, Data API y bóveda offline: pasaron las cuatro ejecuciones.')
   } finally {
+    await membership.close()
     await unlink(reportPath).catch(error => { if (error.code !== 'ENOENT') throw error })
     await rmdir(directory)
   }
