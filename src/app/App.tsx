@@ -1,13 +1,15 @@
-import { Component, useEffect, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ClipboardList, Droplet, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
-import { NavLink, Route, Routes, useNavigate, useSearchParams } from 'react-router'
+import { NavLink, Route, Routes, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { db } from '../infrastructure/database'
 import { initialize } from '../infrastructure/seed'
 import { Dashboard, History, Settings } from '../features/Overview'
 import { RecordPage } from '../features/RecordPage'
 import { LogFormPage } from '../features/LogForm'
 import { StatusProvider, useStatus } from './Status'
+
+const Account = lazy(() => import('../features/Account'))
 
 export class ReadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -52,6 +54,7 @@ function Workspace() {
     </aside>
     <div className="workspace">
       <header className="topbar"><span className="badge">Modo demostración</span>
+        <NavLink to="/acceso">Acceso de organizaciones</NavLink>
         <span className="connection">{online ? <Wifi size={17} /> : <WifiOff size={17} />}{online ? 'En línea' : 'Sin conexión'}</span>
       </header>
       <main id="contenido">
@@ -82,6 +85,13 @@ function Workspace() {
 }
 
 export function App() {
+  const account = useMatch('/acceso')
+  return account ? <ReadBoundary><Suspense fallback={<main role="status">Cargando acceso…</main>}>
+    <Account />
+  </Suspense></ReadBoundary> : <DemoApp />
+}
+
+function DemoApp() {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   useEffect(() => { void initialize().then(() => setState('ready'), () => setState('failed')) }, [])
   if (state === 'loading') return <main role="status">Preparando la bitácora local…</main>

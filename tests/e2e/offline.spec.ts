@@ -58,3 +58,15 @@ test('recupera un borrador tras recargar sin crear un registro', async ({ page, 
   await page.getByLabel('Buscar por responsable o notas').fill('Borrador ficticio')
   await expect(page.getByText('No hay registros que coincidan con los filtros.')).toBeVisible()
 })
+
+test('el acceso de organizaciones conserva la bitácora de demostración', async ({ page }) => {
+  await page.goto('/')
+  await create(page, 'Operador ficticio de demostración', '1')
+  const record = page.url()
+  await page.getByRole('link', { name: 'Acceso de organizaciones' }).click()
+  await expect(page.getByRole('heading', { name: 'Acceso de organizaciones' })).toBeVisible()
+  await page.getByRole('link', { name: 'Volver a la demostración' }).click()
+  await expect(page.getByText('Modo demostración', { exact: true })).toBeVisible()
+  await page.goto(record)
+  await expect(page.getByText('Operador ficticio de demostración', { exact: true }).filter({ visible: true })).toBeVisible()
+})

@@ -1,4 +1,4 @@
-# XIE v0.1.0
+# XIE
 
 XIE es un proyecto interdisciplinario de la Universidad Nacional de Colombia para orientar, organizar y agilizar el trabajo de las organizaciones comunitarias de agua. La primera versión ofrece una bitácora de operación de plantas de tratamiento de agua potable (PTAP), con una demostración ficticia ambientada en Sumapaz, Bogotá.
 
@@ -49,6 +49,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 8. Para comprobar la interfaz móvil, repite el flujo con la vista adaptable de DevTools.
 
 ## Límites
+
+TASK-002 incorpora el acceso autenticado al catálogo de organizaciones asignadas. Para configurarlo y verificar RLS, consulta [backend multi-organización](docs/backend.md). Los registros locales de demostración se conservan al usar el acceso de organizaciones.
 
 La primera visita y la preparación del service worker requieren conexión. En un despliegue, la PWA requiere HTTPS. Los datos viven en el perfil del navegador y pertenecen al origen usado, incluido el puerto. El navegador puede eliminar almacenamiento local por configuración, presión de espacio o acción del usuario, incluso si se solicita persistencia. La bitácora carece de autenticación, respaldo remoto y sincronización con servidor. Usa exclusivamente datos ficticios. Las revisiones proporcionan trazabilidad funcional local.
 
