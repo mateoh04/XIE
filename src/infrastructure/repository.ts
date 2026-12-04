@@ -19,6 +19,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
   return database.transaction('rw', [
     database.organizations, database.aqueducts, database.plants, database.plantParameters,
     database.operationLogs, database.measurements, database.logRevisions, database.outbox, database.drafts,
+    ...(database.protectedSchema ? [database.syncConflicts] : []),
   ], async () => {
     const { organizationId, aqueductId, plantId } = data
     const [org, aqueduct, plant] = await Promise.all([
@@ -28,6 +29,9 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       throw new Error('La organización, el acueducto y la planta no corresponden.')
     }
     const current = correction ? await database.operationLogs.get(correction.id) : undefined
+    if (current && database.protectedSchema && await database.syncConflicts.get(current.id)) {
+      throw new Error('Este registro requiere revisión antes de continuar con las correcciones.')
+    }
     if (correction && (!current || current.version !== correction.expectedVersion)) {
       throw new Error('El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
     }
@@ -108,13 +112,23 @@ export function editableParameters(active: Parameter[], previous: Measurement[])
 }
 
 export function getRecord(id: string, database: XieDatabase) {
-  return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox], async () => {
+  const protectedTables = database.protectedSchema ? [database.syncHistory, database.syncRecords, database.syncConflicts] : []
+  return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox, ...protectedTables], async () => {
     const log = await database.operationLogs.get(id)
     if (!log) return null
     const measurements = await database.measurements.where('logId').equals(id).toArray()
     const revisions = await database.logRevisions.where('logId').equals(id).sortBy('version')
     const pending = await database.outbox.where('entityId').equals(id).count()
-    return { log, measurements, revisions: revisions.reverse(), pending }
+    const [authoritative, state, review] = database.protectedSchema ? await Promise.all([
+      database.syncHistory.where('entityId').equals(id).toArray(), database.syncRecords.get(id), database.syncConflicts.get(id),
+    ]) : [[], undefined, undefined]
+    const history = [...revisions.filter(local => !authoritative.some(remote => remote.id === local.id)), ...authoritative]
+      .sort((a, b) => b.version - a.version || a.id.localeCompare(b.id))
+    return {
+      log, measurements, revisions: history, pending, review,
+      synchronized: !pending && !review && (state?.confirmedVersion ?? 0) >= log.version,
+      legacyHistoryIncomplete: Boolean(state?.remote && authoritative.length < state.remote.log.version),
+    }
   })
 }
 

@@ -13,11 +13,11 @@ export interface Workspace {
 }
 export interface VaultPolicy { verifiedAt: number; expiresAt: number; inactivityMinutes: number }
 type Rows = Record<string, unknown[]>
-interface Payload { schema: 1; policy: VaultPolicy; rows: Rows }
+interface Payload { schema: 1 | 2; policy: VaultPolicy; rows: Rows }
 
 interface Envelope extends VaultScope {
   id: string
-  format: 1
+  format: 1 | 2
   revision: number
   salt: Uint8Array<ArrayBuffer>
   nonce: Uint8Array<ArrayBuffer>
@@ -53,7 +53,7 @@ const vaultDatabase = new VaultDatabase()
 
 function validateEnvelope(row: Envelope, scope: VaultScope) {
   if (row.id !== scopeKey(scope) || row.userId !== scope.userId || row.organizationId !== scope.organizationId ||
-      row.format !== 1 || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+      (row.format !== 1 && row.format !== 2) || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
       row.salt?.byteLength !== 16 || row.nonce?.byteLength !== 12 ||
       !(row.ciphertext instanceof ArrayBuffer) || row.ciphertext.byteLength > maxBytes + 16) {
     throw new Error('La bóveda tiene un formato incompatible o está dañada. Se conservó el archivo cifrado.')
@@ -61,7 +61,7 @@ function validateEnvelope(row: Envelope, scope: VaultScope) {
 }
 
 function aad(row: Pick<Envelope, 'format' | 'id' | 'revision'>) {
-  return encoder.encode(JSON.stringify(['XIE', 'AES-GCM', 'PBKDF2-SHA-256', iterations, row.format, 1, row.id, row.revision]))
+  return encoder.encode(JSON.stringify(['XIE', 'AES-GCM', 'PBKDF2-SHA-256', iterations, row.format, row.format, row.id, row.revision]))
 }
 async function derive(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
   if (!crypto.subtle) throw new Error('El acceso protegido requiere HTTPS o localhost y Web Crypto.')
@@ -89,10 +89,13 @@ async function decrypt(row: Envelope, key: CryptoKey, database: XieDatabase): Pr
     throw new Error('La frase de acceso es incorrecta o el contenido cifrado está dañado.')
   }
   try {
-    const value = z.object({ schema: z.literal(1), policy: allowedTime, rows: z.record(z.string(), z.array(z.unknown())) })
+    const value = z.object({ schema: z.union([z.literal(1), z.literal(2)]), policy: allowedTime, rows: z.record(z.string(), z.array(z.unknown())) })
       .parse(JSON.parse(decoder.decode(bytes)))
-    if (Object.keys(value.rows).length !== database.tables.length ||
-        database.tables.some(table => !Array.isArray(value.rows[table.name]))) throw new Error('Tablas incompatibles')
+    const tables = database.tables.filter(table => value.schema === 2 || !table.name.startsWith('sync'))
+    if (value.schema !== row.format || Object.keys(value.rows).length !== tables.length ||
+        tables.some(table => !Array.isArray(value.rows[table.name]))) throw new Error('Tablas incompatibles')
+    // Format 1 used these exact base tables. The authenticated schema adds empty synchronization stores.
+    if (value.schema === 1) for (const table of database.tables.filter(item => item.name.startsWith('sync'))) value.rows[table.name] = []
     return value
   } catch {
     throw new Error('La versión de los datos protegidos es incompatible o está dañada. Se conservó la bóveda.')
@@ -100,12 +103,12 @@ async function decrypt(row: Envelope, key: CryptoKey, database: XieDatabase): Pr
 }
 
 function memoryDatabase() {
-  return new XieDatabase('xie-memory-' + crypto.randomUUID(), { indexedDB: new IDBFactory(), IDBKeyRange })
+  return new XieDatabase('xie-memory-' + crypto.randomUUID(), { indexedDB: new IDBFactory(), IDBKeyRange }, true)
 }
 
 async function snapshot(database: XieDatabase, policy: VaultPolicy): Promise<Payload> {
   const tableRows = await Promise.all(database.tables.map(async table => [table.name, await table.toArray()] as const))
-  return { schema: 1, policy, rows: Object.fromEntries(tableRows) }
+  return { schema: 2, policy, rows: Object.fromEntries(tableRows) }
 }
 
 async function writeCatalog(database: XieDatabase, catalog: Catalog, scope: VaultScope) {
@@ -150,32 +153,45 @@ export class ActiveVault implements Workspace {
     this.database.close({ disableAutoOpen: true })
   }
 
+  isUsable() {
+    return Boolean(this.key) && Date.now() < this.policy.expiresAt && Date.now() + 60000 >= this.policy.verifiedAt
+  }
+
   async commit<T>(write: () => Promise<T>, policy = this.policy, renewing = false): Promise<T> {
-    if (!this.key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+    if (!this.key || (!renewing && !this.isUsable())) throw new Error(offlineError)
+    let persisted = false
     try {
       return await this.database.transaction('rw', this.database.tables, async () => {
         const key = this.key
-        if (!key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+        if (!key || (!renewing && !this.isUsable())) throw new Error(offlineError)
         const result = await write()
         const payload = await snapshot(this.database, policy)
         const expected = this.revision
         await Dexie.waitFor(Dexie.ignoreTransaction(async () => {
-          const row = await encrypt({ ...this.scope, id: this.id, format: 1, revision: expected + 1, salt: this.salt }, payload, key)
+          const row = await encrypt({
+            userId: this.scope.userId, organizationId: this.scope.organizationId,
+            id: this.id, format: 2, revision: expected + 1, salt: this.salt,
+          }, payload, key)
           await vaultDatabase.transaction('rw', vaultDatabase.vaults, async () => {
             const current = await vaultDatabase.vaults.get(this.id)
-            if (!this.key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+            if (!this.key || (!renewing && !this.isUsable())) throw new Error(offlineError)
             if (!current || current.revision !== expected) {
               throw new Error('Otra pestaña cambió la bóveda. Bloquea y vuelve a abrir este espacio.')
             }
             if (current.blocked && (!renewing || policy.verifiedAt <= (current.blockedAt ?? 0))) throw new Error(offlineError)
             await vaultDatabase.vaults.put(row)
           })
+          persisted = true
         }))
         this.revision = expected + 1
         this.policy = policy
         return result
       })
     } catch (error) {
+      if (persisted) {
+        this.close()
+        throw new Error('Se guardó la bóveda, pero no se pudo confirmar su vista en memoria. Vuelve a abrirla.')
+      }
       if (error instanceof Error && error.name === 'QuotaExceededError') {
         throw new Error('No hay espacio suficiente. Se conservó el último estado cifrado.')
       }
@@ -185,6 +201,19 @@ export class ActiveVault implements Workspace {
 
   renew(catalog: Catalog, days: number, minutes: number) {
     return this.commit(() => writeCatalog(this.database, catalog, this.scope), newPolicy(days, minutes, catalog.verifiedAt), true)
+  }
+
+  async refreshCatalog(catalog: Catalog) {
+    const bytes = encoder.encode(JSON.stringify([catalog.organization, catalog.aqueducts, catalog.plants, catalog.parameters]))
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    bytes.fill(0)
+    const candidate = Array.from(hash, value => value.toString(16).padStart(2, '0')).join('')
+    const previous = (await this.database.metadata.get('sync:catalog'))?.value
+    if (candidate === previous) return
+    await this.commit(async () => {
+      await writeCatalog(this.database, catalog, this.scope)
+      await this.database.metadata.put({ key: 'sync:catalog', value: candidate })
+    })
   }
 }
 
@@ -197,7 +226,7 @@ export async function provision(scope: VaultScope, catalog: Catalog, passphrase:
     await database.transaction('rw', database.tables, () => writeCatalog(database, catalog, scope))
     const salt = crypto.getRandomValues(new Uint8Array(16))
     const key = await derive(passphrase, salt)
-    const row = await encrypt({ ...scope, id: scopeKey(scope), format: 1, revision: 1, salt }, await snapshot(database, policy), key)
+    const row = await encrypt({ ...scope, id: scopeKey(scope), format: 2, revision: 1, salt }, await snapshot(database, policy), key)
     try {
       await vaultDatabase.vaults.add(row)
     } catch (error) {

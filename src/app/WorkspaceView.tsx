@@ -8,7 +8,7 @@ import { LogFormPage } from '../features/LogForm'
 import { useStatus } from './Status'
 import { useWorkspace, useWorkspacePath } from './WorkspaceContext'
 
-export function WorkspaceView({ controls }: { controls?: ReactNode }) {
+export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; syncPanel?: ReactNode }) {
   const { database: db, scope: identity } = useWorkspace()
   const workspacePath = useWorkspacePath()
   const catalog = useLiveQuery(async () => {
@@ -46,6 +46,7 @@ export function WorkspaceView({ controls }: { controls?: ReactNode }) {
         <span className="connection">{online ? <Wifi size={17} /> : <WifiOff size={17} />}{online ? 'En línea' : 'Sin conexión'}</span>
       </header>
       <main id="contenido">
+        {syncPanel}
         <section className="context" aria-label="Selección de planta">
           <div><span>Organización</span><strong>{organization.name}</strong></div>
           <label>Acueducto<select value={aqueduct.id} onChange={event => navigate(workspacePath('/') + '?acueducto=' + event.target.value)}>
