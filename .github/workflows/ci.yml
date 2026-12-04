@@ -1,0 +1,62 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- tests/e2e/offline.spec.ts
+
+  supabase:
+    name: Supabase integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '2.122.0'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Start ephemeral Supabase with Auth and Data API
+        run: supabase start >/dev/null 2>&1 || { echo 'Supabase local no pudo arrancar.'; exit 1; }
+      - name: Verify SQL policies and real client authentication
+        run: npm run test:integration
+      - name: Stop local stack
+        if: always()
+        run: supabase stop >/dev/null

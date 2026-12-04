@@ -3,3 +3,11 @@ dist/
 playwright-report/
 test-results/
 *.local
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+*.dump
+*.backup
+*.sql.gz
