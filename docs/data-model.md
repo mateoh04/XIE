@@ -24,3 +24,7 @@ Los UUID se generan localmente. La demostración se inicializa en una transacci�
 La lectura vacía se representa mediante la ausencia de una fila. El cero es un valor válido. El separador decimal acepta coma o punto sin agrupación de miles. IndexedDB guarda números finitos de doble precisión. La medición conserva el código, etiqueta, unidad y versión del parámetro. Una corrección reutiliza esa representación cuando ya existe una lectura del parámetro, incluso si se desactivó el parámetro después. La configuración activa rige las lecturas nuevas y los campos obligatorios.
 
 La primera versión del agregado es 1. Cada corrección exige la versión local esperada e incrementa el valor una vez. Se agrega una revisión con el estado resultante y se conservan las revisiones anteriores. El identificador del registro y los identificadores de las mediciones conservadas permanecen estables. El guardado retira el borrador en la misma transacción si coincide con la edición que originó el guardado.
+
+## Sincronización de TASK-003.3
+
+El formato protegido 2 guarda cursores, acuses, reintentos, revisiones remotas y conflictos. Mantiene la lectura de formato 1. [Migración y diario](sync-engine.md)

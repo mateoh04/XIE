@@ -14,3 +14,7 @@ El formato 1 usa AES-GCM de 256 bits con nonce aleatorio de 96 bits por cifrado 
 - La expiración usa el reloj local. Un atacante con acceso al perfil puede alterar señales de revocación o restaurar una copia antigua de la bóveda y del estado local. AES-GCM autentica su contenido, pero no garantiza frescura ante un rollback completo del perfil.
 - La autorización remota siempre depende de Supabase Auth y PostgreSQL. La comprobación en línea puede bloquear el espacio local tras una revocación. Los datos pendientes permanecen cifrados para recuperación autorizada futura. Un desbloqueo local nunca produce credenciales de Supabase.
 - El cierre de sesión bloquea el espacio. El acceso local posterior requiere conocer su frase y cumplir la política almacenada. En un dispositivo compartido, habilitar la bóveda es una decisión explícita y la frase no se debe compartir.
+
+## Sincronización de TASK-003.3
+
+La sincronización exige una sesión remota de la misma cuenta y verifica la membresía. Los acuses, el cursor y los conflictos quedan cifrados en la bóveda. [Autorización](sync-engine.md)

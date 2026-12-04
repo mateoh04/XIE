@@ -220,5 +220,31 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   // Restore test provisioning for the existing authentication browser regression.
   query(`with restored as (update public.organization_members set active=true
     where organization_id='${a.org}' and user_id='${a.user}' returning 1) select to_jsonb(count(*)) from restored`)
+  const fetchPage = async (current, after, size = 1) => {
+    const { data, error } = await current.rpc('pull_operation_log_changes', {
+      organization: a.org, cursor_position: after, page_size: size,
+    })
+    assert.ok(!error, 'No se obtuvo la página real del diario.')
+    return data
+  }
+  assert.deepEqual(await fetchPage(userB, '0'), { status: 'forbidden' })
+  const firstPage = await fetchPage(userA, '0')
+  assert.equal(firstPage.nextCursor, '1')
+  assert.equal(firstPage.hasMore, true)
+  assert.equal(firstPage.changes[0].operationId, first.operationId)
+  const secondPage = await fetchPage(userA, '1')
+  assert.equal(secondPage.changes[0].version, 2)
+  assert.equal(secondPage.hasMore, false)
+  const fresh = () => creation(a, [flow(a.parameter, {
+    parameterLabel: 'Caudal nuevo', unit: 'm³/h', parameterVersion: 2,
+  })])
+  const advancing = await Promise.all([apply(userA, fresh()), apply(userA, fresh())])
+  assert.ok(advancing.every(item => item.status === 'applied'))
+  const committedPage = await fetchPage(userA, '2', 2)
+  assert.equal(committedPage.nextCursor, '4')
+  assert.deepEqual(committedPage.changes.map(item => item.position), ['3', '4'])
+  assert.deepEqual(new Set(committedPage.changes.map(item => item.operationId)), new Set(advancing.map(item => item.operationId)))
+  assert.deepEqual(await fetchPage(userA, '2', 2), committedPage)
+  console.log('Diario: pasaron concurrencia, aislamiento y paginación real.')
   console.log('RPC: todas las comprobaciones con sesiones ordinarias pasaron.')
 }

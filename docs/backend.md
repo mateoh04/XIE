@@ -47,14 +47,18 @@ En Windows puedes usar Docker Desktop y WSL 2. En esa plataforma instala las dep
 
 ## Requisitos para TASK-003
 
-TASK-003.2 habilita la edición en una [bóveda local protegida](local-workspace.md) tras comprobar la membresía. La API remota sigue usando sesiones de Supabase en memoria, el cliente conserva los cambios pendientes y no descarga registros operativos remotos.
+TASK-003.2 habilita la edición en una [bóveda local protegida](local-workspace.md) tras comprobar la membresía. La API remota sigue usando sesiones de Supabase en memoria, el cliente conserva los cambios pendientes hasta confirmar acuse y descarga registros autorizados desde el diario.
 
 TASK-003.1 habilita `apply_operation_log` con comprobación de membresía, control de versión, transacción del agregado y recibo privado. La integración de CI también ejecuta el RPC con tokens ordinarios y verifica concurrencia y reversión. [Contrato del RPC](sync-protocol.md)
 
-TASK-003.3 debe enviar y reconciliar operaciones a partir de la bóveda, conservar las instantáneas y usar sesiones de Supabase vigentes para solicitudes remotas. PostgreSQL verifica de nuevo la membresía al aceptar una operación.
+TASK-003.3 envía y reconcilia operaciones a partir de la bóveda con una sesión vigente. PostgreSQL verifica de nuevo la membresía al aceptar una operación.
 
 ## Auditoría de dependencias
 
 TASK-002.1 actualizó Terser dentro del rango compatible y redujo de cinco a cuatro los paquetes con hallazgos moderados. Los avisos restantes afectan a `glob` y `minimatch`, con propagación a `workbox-build` y `vite-plugin-pwa`. Afectan al procesamiento de patrones y recorrido local durante la compilación de la PWA. El flujo usa patrones de compilación fijos, sin entrada del usuario. npm propone cambiar de versión mayor del plugin para resolver la cadena completa. [Glob](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) · [Minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249) · [Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44)
 
 Referencias de configuración de Supabase. [Desarrollo local](https://supabase.com/docs/guides/local-development) · [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Claves de API](https://supabase.com/docs/guides/api/api-keys).
+
+## Sincronización de TASK-003.3
+
+La migración de TASK-003.3 añade un diario privado por organización y el RPC `pull_operation_log_changes`. [Cursor y autorización](sync-engine.md)
