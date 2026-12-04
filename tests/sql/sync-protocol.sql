@@ -28,6 +28,9 @@ declare
   }';
   ack jsonb;
 begin
+  if has_function_privilege('anon','public.apply_operation_log(jsonb)','EXECUTE') or
+    has_function_privilege('service_role','public.apply_operation_log(jsonb)','EXECUTE')
+    then raise exception 'RPC execution grants escaped the ordinary authenticated boundary'; end if;
   ack := public.apply_operation_log(request);
   if ack->>'status' is distinct from 'applied' then raise exception 'RPC create: %', ack; end if;
   if public.apply_operation_log(jsonb_set(request,'{measurements,0,value}','0.00')) is distinct from

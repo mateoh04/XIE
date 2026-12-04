@@ -24,7 +24,7 @@ create table public.applied_operations (
   unique (organization_id, entity_id, target_version)
 );
 alter table public.applied_operations enable row level security;
-revoke all on public.applied_operations from public, anon, authenticated;
+revoke all on public.applied_operations from public, anon, authenticated, service_role;
 
 create role xie_sync_writer nologin noinherit nobypassrls;
 grant xie_sync_writer to postgres;
@@ -41,7 +41,7 @@ grant update (recorded_at, responsible_name, notes, maintenance_description, upd
 grant delete on public.measurements to xie_sync_writer;
 
 create schema xie_sync;
-revoke all on schema xie_sync from public, anon, authenticated;
+revoke all on schema xie_sync from public, anon, authenticated, service_role;
 grant usage on schema xie_sync to xie_sync_writer;
 
 -- Supabase owns auth and does not grant the migration executor delegation on it.
@@ -52,7 +52,7 @@ set search_path = pg_catalog, pg_temp
 as $actor$
   select auth.uid()
 $actor$;
-revoke all on function xie_sync.actor() from public, anon, authenticated;
+revoke all on function xie_sync.actor() from public, anon, authenticated, service_role;
 grant execute on function xie_sync.actor() to xie_sync_writer;
 
 create policy sync_member_read on public.organization_members for select to xie_sync_writer
@@ -99,7 +99,7 @@ as $snapshot$
   )
   from public.operation_logs l where (l.organization_id, l.id) = (tenant, entity)
 $snapshot$;
-revoke all on function xie_sync.snapshot(uuid, uuid) from public, anon, authenticated;
+revoke all on function xie_sync.snapshot(uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function xie_sync.snapshot(uuid, uuid) to xie_sync_writer;
 
 create function public.apply_operation_log(request jsonb)
@@ -333,7 +333,7 @@ exception
 end
 $apply$;
 
-revoke all on function public.apply_operation_log(jsonb) from public, anon, authenticated;
+revoke all on function public.apply_operation_log(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.apply_operation_log(jsonb) to authenticated;
 grant create on schema public to xie_sync_writer;
 alter function public.apply_operation_log(jsonb) owner to xie_sync_writer;
