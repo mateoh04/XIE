@@ -17,8 +17,8 @@ export class XieDatabase extends Dexie {
   metadata!: Table<{ key: string; value: string }, string>
   drafts!: Table<Draft, string>
 
-  constructor(name = 'xie') {
-    super(name)
+  constructor(name = 'xie', options?: ConstructorParameters<typeof Dexie>[1]) {
+    super(name, options)
     this.version(1).stores({
       organizations: 'id', aqueducts: 'id, organizationId', plants: 'id, aqueductId',
       plantParameters: 'id, plantId',

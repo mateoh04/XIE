@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useParams } from 'react-router'
 import type { Aggregate } from '../domain/models'
 import { formatTime } from '../domain/time'
-import { db } from '../infrastructure/database'
+import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { getRecord } from '../infrastructure/repository'
 
 export function RecordValues({ log, measurements }: Aggregate) {
@@ -23,22 +23,24 @@ export function RecordValues({ log, measurements }: Aggregate) {
 }
 
 export function RecordPage() {
+  const { database: db } = useWorkspace()
+  const path = useWorkspacePath()
   const { id = '' } = useParams()
   const record = useLiveQuery(async () => {
-    const result = await getRecord(id)
+    const result = await getRecord(id, db)
     if (!result) return null
     const { log } = result
     const [organization, aqueduct, plant] = await Promise.all([
       db.organizations.get(log.organizationId), db.aqueducts.get(log.aqueductId), db.plants.get(log.plantId),
     ])
     return { ...result, organization, aqueduct, plant }
-  }, [id])
+  }, [id, db])
   if (record === undefined) return <p role="status">Cargando registro…</p>
   if (!record) return <p role="alert">Registro no encontrado.</p>
   const suffix = '?planta=' + record.log.plantId
   return <>
-    <Link to={'/historial' + suffix}>Volver al historial</Link>
-    <div className="section-header"><h1>Detalle del registro</h1><Link className="button" to={'/registro/' + id + '/corregir' + suffix}>Corregir registro</Link></div>
+    <Link to={path('/historial') + suffix}>Volver al historial</Link>
+    <div className="section-header"><h1>Detalle del registro</h1><Link className="button" to={path('/registro/' + id + '/corregir') + suffix}>Corregir registro</Link></div>
     <section className="card">
       <p className="badge">Guardado en este dispositivo</p>
       {record.pending > 0 && <p>Pendiente de sincronización</p>}
