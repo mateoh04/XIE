@@ -1,0 +1,126 @@
+import { spawnSync } from 'node:child_process'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
+import { createClient } from '@supabase/supabase-js'
+
+function localUrl(value, protocol, defaultPort) {
+  const url = new URL(value)
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+      url.protocol !== protocol || url.port !== defaultPort ||
+      url.search || url.hash) throw new Error('Se requiere la instancia local aislada de XIE.')
+  return url
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { stdio: 'inherit', ...options })
+  if (result.status !== 0) throw new Error('Falló el paso ' + command)
+}
+
+async function ready(origin, publicKey) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      const responses = await Promise.all(['/auth/v1/health', '/rest/v1/'].map(path =>
+        fetch(origin + path, { headers: { apikey: publicKey }, signal: AbortSignal.timeout(2500) })))
+      if (responses.every(response => response.ok)) return
+    } catch {
+      // Services can still be starting.
+    }
+    await setTimeout(1500)
+  }
+  throw new Error('Auth o Data API no respondieron en la instancia local.')
+}
+
+async function main() {
+  const result = spawnSync('supabase', ['status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  if (result.status !== 0) throw new Error('Inicia Supabase local con la CLI antes de ejecutar la integración.')
+  const status = JSON.parse(result.stdout)
+  const api = localUrl(status.API_URL, 'http:', '54321')
+  const database = localUrl(status.DB_URL, 'postgresql:', '54322')
+  if (api.username || api.password || api.pathname !== '/' || database.pathname !== '/postgres') {
+    throw new Error('La URL no corresponde al proyecto local de XIE.')
+  }
+  const publicKey = status.ANON_KEY || status.PUBLISHABLE_KEY
+  const adminKey = status.SERVICE_ROLE_KEY || status.SECRET_KEY
+  if (!publicKey || !adminKey || publicKey === adminKey) throw new Error('Faltan claves locales diferenciadas.')
+  const dbEnvironment = {
+    ...process.env, PGHOST: database.hostname.replace(/^\[|\]$/g, ''), PGPORT: database.port,
+    PGDATABASE: 'postgres', PGUSER: decodeURIComponent(database.username), PGPASSWORD: decodeURIComponent(database.password),
+    PGSSLMODE: 'disable',
+  }
+  await ready(api.origin, publicKey)
+  run('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-f', 'tests/sql/tenant-rls.sql'], { env: dbEnvironment })
+
+  const admin = createClient(api.origin, adminKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const accounts = []
+  for (const suffix of ['A', 'B']) {
+    const email = 'operador-' + randomUUID() + '@example.test'
+    const password = randomBytes(32).toString('base64url')
+    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+    if (error || !data.user || !/^[0-9a-f-]{36}$/i.test(data.user.id)) throw new Error('No se pudo provisionar una cuenta ficticia.')
+    accounts.push({
+      email, password, user: data.user.id, organization: 'Organización ficticia ' + suffix + ' ' + randomUUID(),
+      org: randomUUID(), aqueduct: randomUUID(), plant: randomUUID(), log: randomUUID(),
+    })
+  }
+  const sql = accounts.map(account => `
+    insert into public.organizations (id, name) values ('${account.org}', '${account.organization}');
+    insert into public.organization_members (organization_id, user_id, active) values ('${account.org}', '${account.user}', true);
+    insert into public.aqueducts (id, organization_id, name) values ('${account.aqueduct}', '${account.org}', 'Acueducto ficticio');
+    insert into public.plants (id, organization_id, aqueduct_id, name) values ('${account.plant}', '${account.org}', '${account.aqueduct}', 'PTAP ficticia');
+    insert into public.plant_parameters (organization_id, plant_id, code, label, unit)
+      values ('${account.org}', '${account.plant}', 'flow', 'Caudal', 'L/s');
+    insert into public.operation_logs (id, organization_id, aqueduct_id, plant_id, recorded_at, responsible_name)
+      values ('${account.log}', '${account.org}', '${account.aqueduct}', '${account.plant}', now(), 'Operador ficticio');
+  `).join('\n')
+  run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1'], {
+    env: dbEnvironment, input: 'begin;\n' + sql + '\ncommit;', stdio: ['pipe', 'ignore', 'pipe'],
+  })
+
+  const directory = await mkdtemp(join(tmpdir(), 'xie-integration-'))
+  const reportPath = join(directory, 'results.json')
+  try {
+    const browserEnvironment = {
+      ...process.env, XIE_AUTH_E2E: '1',
+      VITE_SUPABASE_URL: api.origin, VITE_SUPABASE_PUBLISHABLE_KEY: publicKey,
+      PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
+    }
+    for (const [index, suffix] of ['A', 'B'].entries()) {
+      const account = accounts[index]
+      for (const [field, value] of Object.entries(account)) {
+        browserEnvironment['XIE_TEST_' + field.toUpperCase() + '_' + suffix] = value
+      }
+    }
+    // Only the public key and the ephemeral ordinary-account credentials reach Playwright.
+    run(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
+      'tests/e2e/supabase-auth.spec.ts', '--reporter=json'], {
+      env: browserEnvironment, stdio: ['ignore', 'ignore', 'ignore'],
+    })
+    const report = JSON.parse(await readFile(reportPath, 'utf8'))
+    const tests = report.suites.flatMap(suite => suite.specs.flatMap(spec => spec.tests))
+    const projects = new Set(tests.filter(test => test.status === 'expected' &&
+      test.results.some(result => result.status === 'passed')).map(test => test.projectName))
+    if (tests.length !== 2 || !projects.has('Chromium') || !projects.has('Móvil') ||
+        report.stats.skipped !== 0 || report.stats.unexpected !== 0) {
+      throw new Error('Deben pasar ambas ejecuciones autenticadas de Playwright sin omisiones.')
+    }
+    console.log('Supabase Auth y Data API: pasaron Chromium y Móvil.')
+  } finally {
+    await unlink(reportPath).catch(error => { if (error.code !== 'ENOENT') throw error })
+    await rmdir(directory)
+  }
+}
+
+try {
+  await main()
+} catch (error) {
+  // Keep credential-bearing service responses and browser reports out of logs.
+  if (error instanceof Error && /^(Falló el paso |Se requiere |Inicia Supabase |La URL |Faltan claves |Auth o Data |No se pudo provisionar |Deben pasar )/.test(error.message)) {
+    console.error(error.message)
+  } else {
+    console.error('Falló la integración local. Revisa la configuración y la disponibilidad de los servicios.')
+  }
+  process.exitCode = 1
+}

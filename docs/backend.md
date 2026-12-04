@@ -19,35 +19,38 @@ La persona inicia sesión con correo y contraseña de una cuenta provisionada en
 
 La configuración frontal admite una clave publicable o una clave JWT heredada con rol `anon`. Usa HTTPS fuera de loopback. Vite rechaza claves privilegiadas detectables antes de compilar. Todo valor `VITE_` puede llegar al navegador. Configura las credenciales administrativas exclusivamente en herramientas o servicios confiables. Workbox mantiene la precarga de archivos estáticos y no guarda respuestas de Auth o de la API.
 
-## Arranque local en Windows
+## Roles, revocación e integridad de mediciones
 
-1. **Intervención del usuario.** Instala y abre [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Habilita WSL 2 o el backend que recomiende su instalador. Si el sistema pide habilitar virtualización, permisos de administrador o reiniciar, completa esas acciones antes de seguir.
-2. En la raíz de XIE, corre `docker version`, `npx supabase --version`, `npx supabase start` y `npx supabase status`. Esto arranca el proyecto local de `supabase/config.toml` y aplica la migración con una base local nueva.
-3. Copia el archivo con `Copy-Item .env.example .env.local`. En `.env.local` define la URL de la API local y solo la clave publicable o anon mostrada por el CLI. Ejecuta `npm ci` y `npm run dev`.
-4. **Intervención del usuario.** En la URL local de Studio que muestra el CLI, crea dos usuarios ficticios con correos bajo `example.test`, confirmación local y contraseñas generadas para la prueba. Usa el editor SQL de esa instancia local para crear dos organizaciones y vincular un UUID de usuario a cada una mediante `public.organization_members`. Agrega un acueducto y una planta por organización si quieres verificar el catálogo.
-5. En cada pestaña independiente, entra por **Acceso de organizaciones** con una cuenta diferente y verifica que cada una vea únicamente su organización. Prueba el cierre de sesión y comprueba que la demostración conserva sus datos. La demostración funciona también sin `.env.local`.
+La migración adicional conserva las membresías existentes como gestores activos. Una membresía nueva tiene rol `gestor` y queda inactiva hasta que un administrador la habilite. Una cuenta ordinaria puede consultar sus propias membresías y carece de permisos para cambiarlas. PostgreSQL comprueba el rol y el estado en cada consulta de negocio. Desactivar una membresía impide las consultas siguientes incluso si el JWT sigue vigente. Una revocación no retira información que ya salió del servidor.
 
-Para automatizar la comprobación de RLS sobre la base local completa, instala el cliente PostgreSQL `psql` si no está disponible. Copia la URL **local** de base de datos del CLI a una variable de entorno privada y, con la migración aplicada, ejecuta desde PowerShell:
+Cada medición indica la planta del registro. Dos claves foráneas usan la misma organización y planta, una para vincular el registro y otra para vincular el parámetro. La relación del registro con el acueducto completa la cadena de integridad. Los campos de etiqueta, unidad y versión siguen siendo instantáneas históricas. La migración rellena la planta desde el registro y falla si encuentra asociaciones históricas incompatibles. Los parámetros referenciados deben conservarse y pueden desactivarse.
 
-```powershell
-psql "$env:XIE_LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/tenant-rls.sql
+## Verificación continua y alternativa local
+
+La pestaña **Actions** del repositorio y la sección **Checks** del PR muestran los trabajos **Frontend regression** y **Supabase integration**. La CI se activa para PR hacia main, pushes a main y ejecución manual desde una rama donde GitHub tenga registrada la configuración. Corre en Ubuntu con Node.js 24 y Supabase CLI 2.122.0. La integración arranca PostgreSQL, Auth y Data API en un stack local efímero, aplica migraciones y espera la disponibilidad de los servicios.
+
+El comando `npm run test:integration` ejecuta las pruebas SQL con `psql`, crea dos usuarios ficticios confirmados y una jerarquía por organización, construye con la clave pública y ejecuta ambas pruebas Playwright autenticadas. El script acepta únicamente endpoints loopback de la instancia local. El proceso administrativo conserva la clave privilegiada fuera del navegador y de Playwright. Los reportes de autenticación son temporales y las capturas, trazas y videos están deshabilitados.
+
+Para reproducir localmente, instala Docker, el cliente PostgreSQL y la CLI fijada de Supabase. Usa un entorno local vacío de prueba y ejecuta:
+
+```sh
+npm ci
+npx playwright install --with-deps chromium
+supabase start
+npm run test:integration
+supabase stop
 ```
 
-La prueba crea identidades ficticias y dos jerarquías en una transacción que se revierte al terminar. Ejecuta las lecturas como `authenticated`, verifica denegaciones de escritura y de acceso anónimo, y comprueba las relaciones entre organizaciones. Ejecuta este archivo únicamente contra la base local de prueba.
+En Windows puedes usar Docker Desktop y WSL 2. En esa plataforma instala las dependencias de Chromium con `npx playwright install chromium`. La demostración sigue funcionando sin configuración de Supabase. Para exploración manual del catálogo, copia `.env.example` a `.env.local` y define solo la URL y la clave pública del proyecto local.
 
-`npm run test` ejecuta el mismo SQL con PGlite. Esta prueba usa el motor PostgreSQL y las políticas de la migración. Un adaptador de prueba proporciona los roles y `auth.uid()`. La emisión de tokens por GoTrue, el Data API de Supabase y el inicio de sesión real requieren el entorno anterior.
+`npm run test` ejecuta las mismas aserciones SQL en PGlite con roles y claims de prueba. La verificación de emisión de JWT, PostgREST y login real corresponde a **Supabase integration**.
 
-Para automatizar el acceso completo, configura en la sesión de PowerShell las variables `XIE_TEST_EMAIL_A`, `XIE_TEST_PASSWORD_A`, `XIE_TEST_ORG_A`, `XIE_TEST_EMAIL_B`, `XIE_TEST_PASSWORD_B` y `XIE_TEST_ORG_B` con las dos cuentas ficticias y sus organizaciones. Usa una instancia local, evita guardar contraseñas en Git o en el historial de la terminal y ejecuta:
+## Requisitos para TASK-003
 
-```powershell
-$env:XIE_AUTH_E2E = '1'
-npm run test:e2e -- --grep 'Supabase Auth y Data API'
-```
-
-Playwright recompila con la configuración pública de `.env.local`. Mantén los artefactos de pruebas de autenticación en el equipo local.
+El cliente autenticado conserva la sesión solo en memoria. Antes de habilitar edición autenticada sin conexión se requiere una estrategia para proteger las sesiones y aislar el almacenamiento local por organización. El protocolo de escritura de TASK-003 deberá validar el agregado de forma atómica, usar las claves de planta de cada medición, conservar las instantáneas y verificar membresía al aceptar una operación.
 
 ## Auditoría de dependencias
 
-La auditoría de TASK-001 informó cinco paquetes con severidad moderada. Los avisos afectan a `glob`, `minimatch` y `terser`, con propagación a `workbox-build` y `vite-plugin-pwa`. npm propone un cambio mayor de la integración PWA para resolver la cadena de Workbox. Se evitó aplicar ese cambio automáticamente para conservar el comportamiento offline verificado. Los avisos se pueden consultar en [glob](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249) y [Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44).
+TASK-002.1 actualizó Terser dentro del rango compatible y redujo de cinco a cuatro los paquetes con hallazgos moderados. Los avisos restantes afectan a `glob` y `minimatch`, con propagación a `workbox-build` y `vite-plugin-pwa`. Afectan al procesamiento de patrones y recorrido local durante la compilación de la PWA. El flujo usa patrones de compilación fijos, sin entrada del usuario. npm propone cambiar de versión mayor del plugin para resolver la cadena completa. [Glob](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) · [Minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249) · [Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44)
 
 Referencias de configuración de Supabase. [Desarrollo local](https://supabase.com/docs/guides/local-development) · [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Claves de API](https://supabase.com/docs/guides/api/api-keys).

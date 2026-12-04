@@ -50,6 +50,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 ## Límites
 
+La pestaña **Actions** y los **Checks** del PR muestran la regresión de la PWA y las pruebas con un stack Supabase local efímero. El aprovisionamiento de cuentas ficticias y los comandos de reproducción están en la [guía del backend](docs/backend.md).
+
 TASK-002 incorpora el acceso autenticado al catálogo de organizaciones asignadas. Para configurarlo y verificar RLS, consulta [backend multi-organización](docs/backend.md). Los registros locales de demostración se conservan al usar el acceso de organizaciones.
 
 La primera visita y la preparación del service worker requieren conexión. En un despliegue, la PWA requiere HTTPS. Los datos viven en el perfil del navegador y pertenecen al origen usado, incluido el puerto. El navegador puede eliminar almacenamiento local por configuración, presión de espacio o acción del usuario, incluso si se solicita persistencia. La bitácora carece de autenticación, respaldo remoto y sincronización con servidor. Usa exclusivamente datos ficticios. Las revisiones proporcionan trazabilidad funcional local.

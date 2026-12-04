@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { expect, test } from 'vitest'
 import { publicSupabaseConfig } from '../src/infrastructure/public-config'
@@ -17,7 +17,10 @@ test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', asy
         $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       grant usage on schema auth to anon, authenticated;
     `)
-    await pg.exec(await readFile('supabase/migrations/20261204000100_tenant_backend.sql', 'utf8'))
+    const migrations = 'supabase/migrations/'
+    for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      await pg.exec(await readFile(migrations + name, 'utf8'))
+    }
     await pg.exec(await readFile('tests/sql/tenant-rls.sql', 'utf8'))
     expect((await pg.query('select count(*) as count from public.organizations')).rows).toEqual([{ count: 0 }])
   } finally {
