@@ -135,7 +135,7 @@ export default function Account() {
     const touch = () => { last = Date.now() }
     const tick = () => {
       const now = Date.now()
-      if (now >= active.policy.expiresAt || now + 60000 < active.policy.verifiedAt) {
+      if (!active.isUsable()) {
         close(true)
         setError(offlineRequired)
       } else if (now - last >= active.policy.inactivityMinutes * 60000) {

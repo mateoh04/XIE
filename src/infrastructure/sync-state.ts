@@ -12,6 +12,7 @@ export interface ReviewRecord {
   entityId: string
   type: 'conflict' | 'configuration_conflict' | 'validation_error' | 'protocol_error' | 'divergence'
   detectedAt: string
+  code?: string
   local: Aggregate
   revisions: Revision[]
   pendingIds: string[]

@@ -163,14 +163,20 @@ async function main() {
     for (const test of tests) {
       const result = test.results.at(-1)
       const location = result?.error?.location
+      const milestone = test.annotations?.filter(item => item.type === 'sync-checkpoint').at(-1)?.description
       console.log(test.projectName + ': ' + (result?.status ?? 'not run') +
-        (location ? ' (' + basename(location.file) + ':' + location.line + ')' : ''))
+        (location ? ' (' + basename(location.file) + ':' + location.line + ')' : '') +
+        (result?.status !== 'passed' && milestone ? ' · ' + milestone : ''))
     }
     const passed = tests.filter(test => test.status === 'expected' && test.results.some(result => result.status === 'passed'))
     if (exitCode !== 0 || tests.length !== 6 ||
         !['Chromium', 'Móvil'].every(project => passed.filter(test => test.projectName === project).length === 3) ||
         report.stats.skipped !== 0 || report.stats.unexpected !== 0) {
-      throw new Error('Deben pasar ambas ejecuciones autenticadas de Playwright sin omisiones.')
+      const totals = query(`select jsonb_build_object(
+        'receipts', (select count(*) from public.applied_operations where organization_id='${accounts[2].org}'),
+        'records', (select count(*) from public.operation_logs where organization_id='${accounts[2].org}'))`)
+      console.log('Fixture multidispositivo: ' + totals.receipts + ' acuses y ' + totals.records + ' registros.')
+      throw new Error('Deben pasar las seis ejecuciones autenticadas de Playwright sin omisiones.')
     }
     const coherent = query(`select to_jsonb(count(*) >= 4 and bool_and(
       l.version = (select count(*) from public.applied_operations r where (r.organization_id,r.entity_id) = (l.organization_id,l.id))

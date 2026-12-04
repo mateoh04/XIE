@@ -47,6 +47,9 @@ export function RecordPage() {
       {record.pending > 0 && <p>Pendiente de sincronización</p>}
       {record.synchronized && <p>Sincronizado</p>}
       {record.review && <p role="status">Requiere revisión. La versión local y los pendientes se conservaron.</p>}
+      {record.review?.type === 'configuration_conflict' && <p>La configuración del parámetro cambió en el servidor.</p>}
+      {record.review?.code === 'not_found' && <p>El registro base no está disponible en el servidor.</p>}
+      {record.review?.type === 'validation_error' && <p>El servidor no pudo validar la operación. Conserva esta copia para revisión.</p>}
       {record.log.seeded && <p>Registro ficticio de demostración</p>}
       <dl className="values">
         <div><dt>Organización</dt><dd>{record.organization?.name}</dd></div>

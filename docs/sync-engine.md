@@ -4,7 +4,7 @@
 
 El coordinador vive mientras la bóveda autenticada está abierta. Un ciclo comprueba sesión, UUID de usuario y membresía activa de gestor por usuario y organización. El cliente de transporte se fija al token de esa sesión durante el ciclo. El desbloqueo por frase no crea una sesión remota. En ese caso, **Iniciar sesión para sincronizar** bloquea el espacio y permite volver a entrar con la misma cuenta. Una respuesta incompleta de catálogo nunca prueba revocación. La comprobación de membresía usa una consulta específica y el catálogo se pagina por identificador.
 
-Los disparadores son apertura, reconexión, nuevos pendientes, foco con intervalo mínimo y el botón **Sincronizar ahora**. Un coordinador procesa un ciclo a la vez. Al cerrar se cancelan peticiones y no se aplican respuestas tardías. Si el servidor ya confirmó una escritura cuando se cerró el espacio, el siguiente envío conserva el UUID y recupera el mismo acuse. La demostración no instancia el coordinador.
+Los disparadores son apertura, reconexión, nuevos pendientes, foco con intervalo mínimo y el botón **Sincronizar ahora**. Web Locks permite un ciclo por bóveda y origen, incluso entre pestañas. Si el navegador carece de esa interfaz, la edición local sigue disponible y la sincronización se deshabilita con un mensaje. Al cerrar se cancelan peticiones y no se aplican respuestas tardías. Si el servidor ya confirmó una escritura cuando se cerró el espacio, el siguiente envío conserva el UUID y recupera el mismo acuse. La demostración no instancia el coordinador.
 
 ## Envío
 
@@ -31,5 +31,7 @@ Una página y su cursor se guardan juntos. El cliente verifica el orden continuo
 El formato 2 incorpora tablas de revisiones del servidor, versiones confirmadas, recibos, espera persistente y conflictos. El cursor se guarda en los metadatos cifrados. El formato 1 se autentica con sus datos asociados originales, se valida su conjunto de tablas y se incorporan las nuevas tablas vacías. El próximo guardado sustituye el sobre por formato 2 con comparación de revisión. Un error no borra el sobre anterior.
 
 El límite provisional sigue siendo 12 MiB de JSON antes de cifrar. El procesamiento utiliza memoria proporcional al tamaño de la bóveda porque conserva tablas en memoria, serializa y cifra la instantánea. Alcanzar la cuota o el límite detiene el progreso del cursor. No se descartan registros para liberar espacio. Las mediciones de desarrollo no representan el rendimiento de un teléfono.
+
+Una prueba en el equipo de desarrollo con 300 registros, 300 lecturas y 600 revisiones ficticias produjo 1.006.856 bytes cifrados. Una confirmación integral de esa instantánea tomó 39 ms con Node.js 24, Web Crypto y el motor IndexedDB de pruebas. La medición excluye el desbloqueo, la red y las latencias de IndexedDB en teléfonos.
 
 TASK-003.4 deberá ofrecer comparación y resolución explícitas, rebase de una nueva intención sobre la versión autorizada, preservación del historial de conflictos y un manejo de capacidad y recuperación más amplio. [Protocolo de escritura](sync-protocol.md) · [Modelo de amenazas](security-threat-model.md)

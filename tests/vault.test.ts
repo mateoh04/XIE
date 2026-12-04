@@ -6,7 +6,7 @@ import { blockVault, localVaults, provision, scopeKey, unlock, type Catalog, typ
 import { preparePendingOperation, saveLog } from '../src/infrastructure/repository'
 import type { LogInput } from '../src/domain/validation'
 import { parsePage, parsePush } from '../src/domain/change-protocol'
-import { cursorKey, reconcilePage, storeAcknowledgement } from '../src/infrastructure/sync-reconciliation'
+import { cursorKey, pendingByVersion, preserveReview, reconcilePage, storeAcknowledgement } from '../src/infrastructure/sync-reconciliation'
 import { retryDelay } from '../src/infrastructure/sync-coordinator'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
@@ -31,6 +31,32 @@ function fixture(userId: string = crypto.randomUUID()) {
   }
   return { scope, catalog, input, parameterId }
 }
+
+test('una configuración incompatible preserva todas las correcciones dependientes y permite otro registro', async () => {
+  const { scope, catalog, input } = fixture()
+  const workspace = await provision(scope, catalog, passphrase, 7, 10)
+  const db = workspace.database
+  const first = await workspace.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  const independent = await workspace.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  for (const expectedVersion of [1, 2]) {
+    await workspace.commit(() => saveLog(db, { ...input, notes: 'Cambio ' + expectedVersion }, {
+      actorId: scope.userId, correction: { id: first.id, expectedVersion, reason: 'Verificación ficticia' },
+    }))
+  }
+  const pending = await pendingByVersion(db, first.id)
+  expect(pending.map(operation => operation.targetVersion)).toEqual([1, 2, 3])
+  await workspace.commit(() => preserveReview(db, pending, 'configuration_conflict', undefined, 'unverified_parameter_version'))
+  const review = await db.syncConflicts.get(first.id)
+  expect(review?.pendingIds).toEqual(pending.map(operation => operation.operationId))
+  expect(review?.revisions).toHaveLength(3)
+  expect(review?.local.log.notes).toBe('Cambio 2')
+  expect(await db.syncConflicts.get(independent.id)).toBeUndefined()
+  workspace.close()
+  const reopened = await unlock(scope, passphrase)
+  expect((await reopened.database.syncConflicts.get(first.id))?.code).toBe('unverified_parameter_version')
+  expect(await reopened.database.outbox.count()).toBe(4)
+  reopened.close()
+}, 30_000)
 
 test('mide una confirmación de bóveda con 300 registros y 600 revisiones ficticias', async () => {
   const { scope, catalog, input } = fixture()

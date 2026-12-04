@@ -28,7 +28,7 @@ function correction(request, version, changes = {}) {
   }
 }
 
-function beginRevocation(environment, account) {
+function beginLock(environment, statement) {
   const process = spawn('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1'], {
     env: environment, stdio: ['pipe', 'pipe', 'ignore'],
   })
@@ -40,16 +40,16 @@ function beginRevocation(environment, account) {
     let stdout = ''
     process.stdout.on('data', data => {
       stdout += data.toString()
-      const match = stdout.match(/(\d+)\s+XIE_MEMBERSHIP_LOCKED/)
+      const match = stdout.match(/(\d+)\s+XIE_TRANSACTION_LOCKED/)
       if (match) resolve(Number(match[1]))
     })
-    void completion.then(() => reject(new Error('La sesión de revocación se cerró antes de tomar el bloqueo.')))
+    void completion.then(() => reject(new Error('La sesión de prueba se cerró antes de tomar el bloqueo.')))
   })
   process.stdin.on('error', () => {})
   process.stdin.write(`begin;
     select pg_backend_pid();
-    update public.organization_members set active=false where organization_id='${account.org}' and user_id='${account.user}';
-    \\echo XIE_MEMBERSHIP_LOCKED
+    ${statement}
+    \\echo XIE_TRANSACTION_LOCKED
   `)
   // Competing transactions are observed through PostgreSQL rather than assumed from a fixed delay.
   const timer = AbortSignal.timeout(8000)
@@ -194,7 +194,8 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   assert.deepEqual(facts(a), afterEdit, 'El fallo después de escribir las mediciones debe revertir todo.')
 
   console.log('RPC: revocación concurrente y reintentos sin acceso')
-  const revocation = beginRevocation(dbEnvironment, a)
+  const revocation = beginLock(dbEnvironment,
+    `update public.organization_members set active=false where organization_id='${a.org}' and user_id='${a.user}';`)
   let committed = false
   let pending
   try {
@@ -238,7 +239,26 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   const fresh = () => creation(a, [flow(a.parameter, {
     parameterLabel: 'Caudal nuevo', unit: 'm³/h', parameterVersion: 2,
   })])
-  const advancing = await Promise.all([apply(userA, fresh()), apply(userA, fresh())])
+  const journalLock = beginLock(dbEnvironment, `do $lock$ begin perform 1
+    from xie_sync.change_heads where organization_id='${a.org}' for update; end $lock$;`)
+  let pendingWrites
+  try {
+    const blocker = await journalLock.ready
+    pendingWrites = Promise.all([apply(userA, fresh()), apply(userA, fresh())])
+    void pendingWrites.catch(() => {})
+    let waiting = false
+    for (let attempt = 0; attempt < 60 && !waiting; attempt++) {
+      waiting = query(`select to_jsonb(exists(select 1 from pg_stat_activity where ${blocker} = any(pg_blocking_pids(pid))))`)
+      if (!waiting) await delay(70)
+    }
+    assert.ok(waiting, 'Una escritura real debe esperar el contador transaccional.')
+    const beforeCommit = await fetchPage(userA, '2', 2)
+    assert.equal(beforeCommit.nextCursor, '2')
+    assert.deepEqual(beforeCommit.changes, [])
+  } finally {
+    await journalLock.finish(true)
+  }
+  const advancing = await pendingWrites
   assert.ok(advancing.every(item => item.status === 'applied'))
   const committedPage = await fetchPage(userA, '2', 2)
   assert.equal(committedPage.nextCursor, '4')

@@ -21,7 +21,7 @@ export async function pendingByVersion(db: XieDatabase, entityId: string) {
 }
 
 export async function preserveReview(db: XieDatabase, pending: OutboxOperation[], type: ReviewRecord['type'],
-  remote?: JournalSnapshot) {
+  remote?: JournalSnapshot, code?: string) {
   const first = pending[0]
   if (!first) return
   const entityId = first.entityId
@@ -32,6 +32,7 @@ export async function preserveReview(db: XieDatabase, pending: OutboxOperation[]
     .filter(revision => versions.has(revision.version))
   await db.syncConflicts.put({
     entityId, type: prior?.type ?? type, detectedAt: prior?.detectedAt ?? new Date().toISOString(),
+    code: prior?.code ?? code,
     local: pending[pending.length - 1].payload, revisions, pendingIds: pending.map(item => item.operationId),
     remote: shadow, remoteVersion: shadow?.log.version,
   })

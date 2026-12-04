@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { expect, test, type Page } from '@playwright/test'
 
-test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+test.use({ trace: 'off', screenshot: 'off', video: 'off', actionTimeout: 15000, navigationTimeout: 15000 })
 
 async function provision(page: Page, suffix: 'C' | 'D', passphrase: string) {
   await page.goto('/acceso')
@@ -59,12 +59,15 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
   let lost: string | undefined
   let release = false
   const pushes: { operationId: string; targetVersion: number }[] = []
+  const milestone = (description: string) => testInfo.annotations.push({ type: 'sync-checkpoint', description })
   try {
+    milestone('aprovisionar dos espacios')
     await provision(a, 'C', passphrase())
     await provision(b, 'D', phraseB)
     await context.setOffline(true)
     await create(a, name, '0')
     await edit(a, '1,25', 'Corrección offline inicial')
+    milestone('confirmar la escritura cuya respuesta se pierde')
     await a.route('**/rest/v1/rpc/apply_operation_log', async route => {
       const { request } = route.request().postDataJSON()
       pushes.push({ operationId: request.operationId, targetVersion: request.targetVersion })
@@ -85,6 +88,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     expect(pushes.filter(item => item.targetVersion === 1).every(item => item.operationId === lost)).toBe(true)
     expect(pushes.some(item => item.targetVersion === 2)).toBe(true)
 
+    milestone('descargar en el segundo dispositivo')
     await sync(b)
     await record(b, name)
     await expect(b.getByText('1,25 L/s').filter({ visible: true })).toBeVisible()
@@ -97,6 +101,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     await sync(a)
     await expect(a.getByText('2,5 L/s').filter({ visible: true })).toBeVisible({ timeout: 25000 })
 
+    milestone('preservar correcciones en conflicto')
     await Promise.all([context.setOffline(true), other.setOffline(true)])
     await edit(a, '3,5', 'Corrección ganadora ficticia')
     await edit(b, '4,5', 'Intención local ficticia')
@@ -121,6 +126,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     await expect(b.getByText('4,5 L/s').filter({ visible: true })).toBeVisible()
     await expect(b.getByText('3,5 L/s').filter({ visible: true })).toBeVisible()
 
+    milestone('rechazar la descarga de otra organización')
     const outsider = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     })

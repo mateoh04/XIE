@@ -157,6 +157,17 @@ export class ActiveVault implements Workspace {
     return Boolean(this.key) && Date.now() < this.policy.expiresAt && Date.now() + 60000 >= this.policy.verifiedAt
   }
 
+  async assertCurrent() {
+    const valid = await this.database.transaction('r', this.database.tables, async () => {
+      const current = await Dexie.waitFor(Dexie.ignoreTransaction(() => vaultDatabase.vaults.get(this.id)))
+      return this.isUsable() && !!current && !current.blocked && current.revision === this.revision
+    })
+    if (!valid) {
+      this.close()
+      throw new Error('La copia del espacio ya no está vigente. Vuelve a abrirla para sincronizar.')
+    }
+  }
+
   async commit<T>(write: () => Promise<T>, policy = this.policy, renewing = false): Promise<T> {
     if (!this.key || (!renewing && !this.isUsable())) throw new Error(offlineError)
     let persisted = false

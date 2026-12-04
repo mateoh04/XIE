@@ -2,7 +2,7 @@ import { SyncProtocolError } from '../domain/change-protocol'
 import { preparePendingOperation } from './repository'
 import { cursorKey, lastSyncKey, pendingByVersion, preserveReview, reconcilePage, storeAcknowledgement } from './sync-reconciliation'
 import { openSyncTransport, SyncFault } from './sync-transport'
-import { blockVault, type ActiveVault } from './vault'
+import { blockVault, scopeKey, type ActiveVault } from './vault'
 
 const maxAttempts = 8
 const pageLimit = 6
@@ -50,45 +50,66 @@ export class SyncCoordinator {
   private async drain() {
     this.running = true
     try {
-      while (this.requested && !this.abort.signal.aborted) {
+      if (!navigator.locks) {
         this.requested = false
-        const manual = this.manual
-        this.manual = false
-        if (!navigator.onLine) {
-          this.notify({ status: 'offline', message: 'Sin conexión. Los cambios permanecen en este dispositivo.' })
-          break
-        }
-        this.notify({ status: 'syncing' })
-        try {
-          const delay = await this.cycle(manual)
-          this.failures = 0
-          this.guard()
-          this.notify({ status: 'idle' })
-          if (delay !== undefined) this.schedule(delay)
-        } catch (error) {
-          if (this.abort.signal.aborted) break
-          if (error instanceof SyncFault && error.kind === 'revoked') {
-            // Lock even if local storage fails. The revoked server session cannot authorize another request.
-            try { await blockVault(this.vault.scope) } catch { /* Lock despite a local storage failure. */ }
-            this.stop()
-            this.revoke()
-            break
-          }
-          if (error instanceof SyncFault && error.kind === 'session') {
-            this.notify({ status: 'session', message: error.message })
-            break
-          }
-          this.notify({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo completar la sincronización.' })
-          if (error instanceof SyncFault && error.kind === 'transient' && ++this.failures < maxAttempts) this.schedule(retryDelay(this.failures))
-          break
-        }
+        this.notify({ status: 'error', message: 'Este navegador no permite coordinar la sincronización entre pestañas.' })
+        return
       }
+      await navigator.locks.request('xie:sync:' + scopeKey(this.vault.scope), { ifAvailable: true }, async lock => {
+        if (!lock) {
+          this.schedule(1500)
+          return
+        }
+        await this.drainLocked()
+      })
+    } catch (error) {
+      if (!this.abort.signal.aborted) this.notify({
+        status: 'error', message: error instanceof Error ? error.message : 'No se pudo coordinar la sincronización.',
+      })
     } finally {
       this.running = false
     }
   }
 
+  private async drainLocked() {
+    while (this.requested && !this.abort.signal.aborted) {
+      this.requested = false
+      const manual = this.manual
+      this.manual = false
+      if (!navigator.onLine) {
+        this.notify({ status: 'offline', message: 'Sin conexión. Los cambios permanecen en este dispositivo.' })
+        break
+      }
+      this.notify({ status: 'syncing' })
+      try {
+        const delay = await this.cycle(manual)
+        this.failures = 0
+        this.guard()
+        this.notify({ status: 'idle' })
+        if (delay !== undefined) this.schedule(delay)
+      } catch (error) {
+        if (this.abort.signal.aborted) break
+        if (error instanceof SyncFault && error.kind === 'revoked') {
+          // Lock even if local storage fails. The revoked server session cannot authorize another request.
+          try { await blockVault(this.vault.scope) } catch { /* Lock despite a local storage failure. */ }
+          this.stop()
+          this.revoke()
+          break
+        }
+        if (error instanceof SyncFault && error.kind === 'session') {
+          this.notify({ status: 'session', message: error.message })
+          break
+        }
+        this.notify({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo completar la sincronización.' })
+        if (error instanceof SyncFault && error.kind === 'transient' && ++this.failures < maxAttempts) this.schedule(retryDelay(this.failures))
+        break
+      }
+    }
+  }
+
   private async cycle(manual: boolean): Promise<number | undefined> {
+    this.guard()
+    await this.vault.assertCurrent()
     this.guard()
     const db = this.vault.database
     const transport = await this.connect(this.vault.scope, this.abort.signal)
@@ -108,11 +129,17 @@ export class SyncCoordinator {
     for (const operation of operations) {
       this.guard()
       if (operation.organizationId !== this.vault.scope.organizationId) throw new SyncProtocolError()
-      const [head, conflict, retry] = await Promise.all([
+      const [head, conflict, retry, recordState] = await Promise.all([
         pendingByVersion(db, operation.entityId).then(rows => rows[0]),
         db.syncConflicts.get(operation.entityId), db.syncRetries.get(operation.operationId),
+        db.syncRecords.get(operation.entityId),
       ])
       if (head?.operationId !== operation.operationId || conflict) continue
+      if (operation.baseVersion > (recordState?.confirmedVersion ?? 0)) {
+        await this.vault.commit(async () => preserveReview(
+          db, await pendingByVersion(db, operation.entityId), 'validation_error', undefined, 'missing_base_acknowledgement'))
+        continue
+      }
       if (!manual && retry && retry.dueAt > Date.now()) {
         earliest = Math.min(earliest, retry.dueAt)
         continue
@@ -152,7 +179,8 @@ export class SyncCoordinator {
         this.guard()
         const type = response.status === 'forbidden' ? 'validation_error' : response.status
         const remote = 'serverSnapshot' in response ? response.serverSnapshot ?? undefined : undefined
-        await this.vault.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote))
+        const code = 'code' in response ? response.code : 'operation_not_authorized'
+        await this.vault.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote, code))
       }
     }
 
