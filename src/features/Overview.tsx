@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Activity, ArrowRight, CalendarDays, CloudUpload, Plus } from 'lucide-react'
+import { Link } from 'react-router'
+import { OfflineText, useStatus } from '../app/Status'
+import type { Log, Scope } from '../domain/models'
+import { formatTime } from '../domain/time'
+import { dashboardCounts, filterHistory, logsForPlant, pendingForOrganization } from '../infrastructure/repository'
+import packageInfo from '../../package.json'
+
+function RecordList({ logs, suffix, empty }: { logs: Log[]; suffix: string; empty: string }) {
+  if (!logs.length) return <p className="empty">{empty}</p>
+  return <ul className="record-list">{logs.map(log => <li key={log.id}>
+    <Link to={'/registro/' + log.id + suffix}>
+      <div><strong>{formatTime(log.recordedAt)}</strong><span>{log.responsibleName}{log.seeded && ' · Ejemplo'}</span></div>
+      <ArrowRight size={19} aria-hidden="true" />
+    </Link>
+  </li>)}</ul>
+}
+export function Dashboard({ scope, suffix }: { scope: Scope; suffix: string }) {
+  const logs = useLiveQuery(() => logsForPlant(scope.plantId), [scope.plantId])
+  const pending = useLiveQuery(() => pendingForOrganization(scope.organizationId), [scope.organizationId])
+  const { online } = useStatus()
+  const counts = logs && dashboardCounts(logs)
+  return <>
+    <section className="hero">
+      <div><p>Operación de planta</p><h1>Bitácora PTAP</h1><span>Consulta y registra la operación diaria de tu planta.</span></div>
+      <Link className="button" to={'/registro/nuevo' + suffix}><Plus size={20} />Nuevo registro</Link>
+    </section>
+    <div className="stats">
+      <article className="card"><CalendarDays size={21} /><span>Registros del mes</span><strong>{counts?.monthly ?? '…'}</strong></article>
+      <article className="card"><Activity size={21} /><span>Registros creados hoy</span><strong>{counts?.today ?? '…'}</strong></article>
+      <Link className="card" to={'/ajustes' + suffix + '#pendientes'}><CloudUpload size={21} /><span>Pendientes de sincronización</span><strong>{pending?.length ?? '…'}</strong></Link>
+    </div>
+    <section className="card"><div className="section-header"><h2>Registros recientes</h2><Link to={'/historial' + suffix}>Ver historial</Link></div>
+      {logs ? <RecordList logs={logs.slice(0, 5)} suffix={suffix} empty="Esta planta aún no tiene registros." /> : <p role="status">Cargando registros…</p>}
+    </section>
+    <section className="card"><h2>Disponibilidad</h2><p>{online ? 'El navegador indica conexión' : 'Sin conexión'}. <OfflineText />.</p></section>
+  </>
+}
+
+export function History({ plantId, suffix }: { plantId: string; suffix: string }) {
+  const logs = useLiveQuery(() => logsForPlant(plantId), [plantId])
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [search, setSearch] = useState('')
+  return <><div className="section-header"><h1>Historial</h1><Link className="button" to={'/registro/nuevo' + suffix}><Plus size={20} />Nuevo registro</Link></div>
+    <section className="card">
+      <div className="fields filters">
+        <label>Buscar por responsable o notas<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <label>Desde<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
+        <label>Hasta<input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
+      </div>
+      {from && to && from > to ? <p role="alert">La fecha final debe ser igual o posterior a la inicial.</p> : logs ?
+        <RecordList logs={filterHistory(logs, from, to, search)} suffix={suffix}
+          empty={logs.length ? 'No hay registros que coincidan con los filtros.' : 'Esta planta aún no tiene registros.'} /> :
+        <p role="status">Cargando historial…</p>}
+    </section>
+  </>
+}
+
+export function Settings({ organizationId }: { organizationId: string; suffix: string }) {
+  const operations = useLiveQuery(() => pendingForOrganization(organizationId), [organizationId])
+  const { storage, requestStorage } = useStatus()
+  return <><h1>Ajustes</h1>
+    <section className="card"><h2>XIE v{packageInfo.version}</h2><p>Modo demostración con datos ficticios. Ícono provisional de XIE.</p>
+      <p><OfflineText />.</p><p role="status">{storage}</p>
+      <button type="button" onClick={() => void requestStorage()}>Solicitar almacenamiento persistente</button>
+      <p>El navegador puede eliminar datos locales. Usa únicamente información ficticia.</p>
+    </section>
+    <section className="card" id="pendientes"><h2>Operaciones pendientes</h2>
+      <p>La sincronización con un servidor remoto aún no está implementada.</p>
+      {!operations ? <p role="status">Cargando operaciones…</p> : operations.length === 0 ? <p>No hay operaciones pendientes.</p> :
+        <ul className="record-list">{operations.map(operation => <li key={operation.operationId}>
+          <Link to={'/registro/' + operation.entityId + '?planta=' + operation.payload.log.plantId}>
+            <div><strong>{operation.operationType === 'create' ? 'Creación' : 'Corrección'} · versión {operation.targetVersion}</strong>
+              <span>{formatTime(operation.createdAt)} · Pendiente de sincronización</span></div>
+            <ArrowRight size={19} aria-hidden="true" />
+          </Link>
+        </li>)}</ul>}
+    </section>
+    <section className="card"><h2>Alcance de esta versión</h2><p>La bitácora y sus revisiones se guardan en este navegador. La demostración carece de inicio de sesión y de protección de datos para uso en producción.</p></section>
+  </>
+}

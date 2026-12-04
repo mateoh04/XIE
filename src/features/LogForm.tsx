@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import type { Parameter, Scope } from '../domain/models'
+import { localTime } from '../domain/time'
+import type { LogInput } from '../domain/validation'
+import { db, type Draft } from '../infrastructure/database'
+import { activeParameters, editableParameters, getRecord, parameterSignature, saveLog, scopeOf } from '../infrastructure/repository'
+import { demoOperator } from '../infrastructure/seed'
+
+async function prepare(scope: Scope, id: string | undefined) {
+  const record = id ? await getRecord(id) : null
+  if (id && !record) throw new Error('Registro no encontrado.')
+  const log = record?.log
+  const selection = log ? scopeOf(log) : scope
+  const draftId = id ? 'correction:' + id : 'new:' + scope.plantId
+  const [parameters, draft, organization, aqueduct, plant] = await Promise.all([
+    activeParameters(selection.plantId), db.drafts.get(draftId), db.organizations.get(selection.organizationId),
+    db.aqueducts.get(selection.aqueductId), db.plants.get(selection.plantId),
+  ])
+  const available = editableParameters(parameters, record?.measurements ?? [])
+  const [date, time] = localTime(log ? new Date(log.recordedAt) : undefined).split('T')
+  const readings: LogInput['readings'] = Object.fromEntries(record?.measurements.map(item => [
+    item.parameterId, { value: item.value.toLocaleString('es-CO', { maximumSignificantDigits: 21, useGrouping: false }), productName: item.productName },
+  ]) ?? [])
+  const initial: Draft = {
+    id: draftId, expectedVersion: log?.version, reason: '', parameterSignature: parameterSignature(available),
+    input: { ...selection, date, time, responsibleName: log?.responsibleName ?? demoOperator,
+      notes: log?.notes ?? '', maintenanceDescription: log?.maintenanceDescription ?? '', readings },
+  }
+  return { available, initial, draft, context: [organization?.name, aqueduct?.name, plant?.name].filter(Boolean).join(' / ') }
+}
+
+export function LogFormPage({ scope }: { scope: Scope }) {
+  const { id } = useParams()
+  const { organizationId, aqueductId, plantId } = scope
+  const pageKey = id ?? plantId
+  const [loaded, setLoaded] = useState<{ key: string; data: Awaited<ReturnType<typeof prepare>> }>()
+  const [error, setError] = useState<{ key: string; message: string }>()
+  useEffect(() => {
+    let ignore = false
+    void prepare({ organizationId, aqueductId, plantId }, id).then(
+      data => { if (!ignore) setLoaded({ key: pageKey, data }) },
+      failure => { if (!ignore) setError({ key: pageKey, message: failure.message }) },
+    )
+    return () => { ignore = true }
+  }, [organizationId, aqueductId, plantId, id, pageKey])
+  if (error?.key === pageKey) return <p role="alert">{error.message}</p>
+  if (loaded?.key !== pageKey) return <p role="status">Preparando formulario…</p>
+  return <LogForm key={pageKey} id={id} {...loaded.data} />
+}
+
+function LogForm({ id, initial, draft, available, context }: {
+  id?: string; initial: Draft; draft?: Draft; available: Parameter[]; context: string
+}) {
+  const [form, setForm] = useState(draft ?? initial)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [draftState, setDraftState] = useState(draft ? 'Borrador recuperado' : '')
+  const [draftUnsafe, setDraftUnsafe] = useState(false)
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const latest = useRef(form)
+  const savingRef = useRef(false)
+  const navigate = useNavigate()
+  const suffix = '?planta=' + form.input.plantId
+  const stale = form.expectedVersion !== initial.expectedVersion
+  const changedConfiguration = form.parameterSignature !== initial.parameterSignature
+  useEffect(() => {
+    if (!draftUnsafe && !saving) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [draftUnsafe, saving])
+
+  function persist(draft: Draft) {
+    const next = { ...draft, writeId: crypto.randomUUID() }
+    latest.current = next
+    setForm(next)
+    setDraftUnsafe(true)
+    setDraftState('Guardando borrador…')
+    queue.current = queue.current.then(async () => {
+      try {
+        await db.drafts.put(next)
+        if (latest.current === next) {
+          setDraftUnsafe(false)
+          setDraftState('Borrador guardado en este dispositivo')
+        }
+      } catch {
+        if (latest.current === next) setDraftState('No se pudo guardar el borrador. Revisa el almacenamiento.')
+      }
+    })
+  }
+
+  function field(key: keyof Pick<LogInput, 'date' | 'time' | 'responsibleName' | 'notes' | 'maintenanceDescription'>, value: string) {
+    const current = latest.current
+    persist({ ...current, input: { ...current.input, [key]: value } })
+  }
+
+  function reading(parameter: Parameter, key: 'value' | 'productName', value: string) {
+    const current = latest.current
+    const existing = current.input.readings[parameter.id] ?? { value: '', productName: parameter.productName }
+    persist({ ...current, input: { ...current.input, readings: {
+      ...current.input.readings, [parameter.id]: { ...existing, [key]: value },
+    } } })
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (savingRef.current || stale || changedConfiguration) return
+    savingRef.current = true
+    setSaving(true)
+    setError('')
+    try {
+      await queue.current
+      const current = latest.current
+      const log = await saveLog(db, current.input, {
+        draft: current.writeId ? { id: current.id, writeId: current.writeId } : undefined,
+        expectedParameterSignature: current.parameterSignature,
+        correction: id ? { id, expectedVersion: current.expectedVersion!, reason: current.reason } : undefined,
+      })
+      navigate('/registro/' + log.id + suffix, { replace: true })
+    } catch (failure) {
+      const issue = failure as Error
+      setError(issue.name === 'QuotaExceededError' ?
+        'No hay espacio suficiente. El registro no se guardó.' : issue.name === 'Error' ?
+          issue.message : 'No se pudo guardar el registro. Revisa el almacenamiento e inténtalo de nuevo.')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
+  return <>
+    <Link to={id ? '/registro/' + id + suffix : '/' + suffix}>Volver</Link>
+    <h1>{id ? 'Corregir registro' : 'Nuevo registro'}</h1>
+    <form noValidate onSubmit={save}>
+      <fieldset className="card" disabled={saving || stale || changedConfiguration}>
+        <legend>Información general</legend>
+        <p>{context}</p>
+        <div className="fields">
+          <label>Fecha de operación<input required type="date" value={form.input.date} onChange={event => field('date', event.target.value)} /></label>
+          <label>Hora de operación<input required type="time" value={form.input.time} onChange={event => field('time', event.target.value)} /></label>
+          <label>Responsable<input required value={form.input.responsibleName} onChange={event => field('responsibleName', event.target.value)} /></label>
+        </div>
+      </fieldset>
+      <fieldset className="card" disabled={saving || stale || changedConfiguration}>
+        <legend>Parámetros operativos</legend>
+        <div className="fields">
+          {available.map(parameter => {
+            const item = form.input.readings[parameter.id]
+            return <div className="reading" key={parameter.id}>
+              <label>{parameter.label}{parameter.unit && ' (' + parameter.unit + ')'}
+                <input inputMode="decimal" required={parameter.required} value={item?.value ?? ''}
+                  onChange={event => reading(parameter, 'value', event.target.value)} />
+              </label>
+              {parameter.code === 'dosage' && <label>Producto de dosificación
+                <input required={Boolean(item?.value.trim())} value={item?.productName ?? parameter.productName ?? ''}
+                  onChange={event => reading(parameter, 'productName', event.target.value)} />
+              </label>}
+            </div>
+          })}
+        </div>
+        {!available.length && <p>Esta planta no tiene parámetros configurados.</p>}
+      </fieldset>
+      <fieldset className="card" disabled={saving || stale || changedConfiguration}>
+        <legend>Actividades y observaciones</legend>
+        <div className="fields">
+          <label>Descripción del mantenimiento<textarea value={form.input.maintenanceDescription} onChange={event => field('maintenanceDescription', event.target.value)} /></label>
+          <label>Observaciones generales<textarea value={form.input.notes} onChange={event => field('notes', event.target.value)} /></label>
+          {id && <label>Motivo de la corrección<textarea required value={form.reason}
+            onChange={event => persist({ ...latest.current, reason: event.target.value })} /></label>}
+        </div>
+      </fieldset>
+      {error && <p className="error" role="alert">{error}</p>}
+      {(stale || changedConfiguration) && <div className="error" role="alert">
+        <p>El borrador corresponde a una versión anterior. Puedes consultar la versión vigente antes de reemplazar el borrador.</p>
+        <button type="button" onClick={() => {
+          if (window.confirm('¿Reemplazar el borrador con la versión vigente?')) persist(initial)
+        }}>Cargar versión vigente</button>
+      </div>}
+      <div className="actions">
+        <button disabled={saving || stale || changedConfiguration}>{saving ? 'Guardando…' : id ? 'Guardar corrección' : 'Guardar registro'}</button>
+        <span role="status">{draftState}</span>
+      </div>
+    </form>
+  </>
+}

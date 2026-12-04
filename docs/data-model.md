@@ -1,0 +1,22 @@
+# Modelo de datos local
+
+Dexie administra el esquema versionado de IndexedDB. La versión 1 tiene las siguientes tablas.
+
+| Tabla | Contenido e índices |
+| --- | --- |
+| organizations | Organización y marca de demostración |
+| aqueducts | Acueducto, ubicación e índice por organización |
+| plants | Planta e índice por acueducto |
+| plantParameters | Configuración por planta, orden, estado, obligatoriedad, unidad, versión y producto sugerido |
+| operationLogs | Datos de operación, procedencia ficticia, versión e índices por organización, planta y planta con fecha |
+| measurements | Lecturas por registro y clave única de registro y parámetro |
+| logRevisions | Instantánea completa, autor declarado, motivo y clave única de registro y versión |
+| outbox | Operaciones por entidad y estado por organización, con unicidad por entidad y versión de destino |
+| metadata | Marcador de inicialización |
+| drafts | Borradores por planta para nuevas entradas y por registro para correcciones |
+
+Los UUID se generan localmente. La demostración se inicializa en una transacción con un marcador único. Las fechas se guardan en ISO 8601 UTC. La interfaz presenta es-CO y usa America/Bogota. La fecha de operación se deriva de los campos de fecha y hora en Bogotá, separada de las marcas de creación y modificación.
+
+La lectura vacía se representa mediante la ausencia de una fila. El cero es un valor válido. El separador decimal acepta coma o punto sin agrupación de miles. IndexedDB guarda números finitos de doble precisión. La medición conserva el código, etiqueta, unidad y versión del parámetro. Una corrección reutiliza esa representación cuando ya existe una lectura del parámetro, incluso si se desactivó el parámetro después. La configuración activa rige las lecturas nuevas y los campos obligatorios.
+
+La primera versión del agregado es 1. Cada corrección exige la versión local esperada e incrementa el valor una vez. Se agrega una revisión con el estado resultante y se conservan las revisiones anteriores. El identificador del registro y los identificadores de las mediciones conservadas permanecen estables. El guardado retira el borrador en la misma transacción si coincide con la edición que originó el guardado.

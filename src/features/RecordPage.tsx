@@ -1,0 +1,61 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useParams } from 'react-router'
+import type { Aggregate } from '../domain/models'
+import { formatTime } from '../domain/time'
+import { db } from '../infrastructure/database'
+import { getRecord } from '../infrastructure/repository'
+
+export function RecordValues({ log, measurements }: Aggregate) {
+  return <>
+    <dl className="values">
+      <div><dt>Fecha y hora de operación</dt><dd>{formatTime(log.recordedAt)}</dd></div>
+      <div><dt>Responsable</dt><dd>{log.responsibleName}</dd></div>
+      <div><dt>Mantenimiento</dt><dd>{log.maintenanceDescription || 'Sin descripción'}</dd></div>
+      <div><dt>Observaciones</dt><dd>{log.notes || 'Sin observaciones'}</dd></div>
+    </dl>
+    <h3>Mediciones</h3>
+    {measurements.length ? <dl className="values">{measurements.map(reading => <div key={reading.id}>
+      <dt>{reading.parameterLabel}</dt><dd>{reading.value.toLocaleString('es-CO', { maximumSignificantDigits: 21, useGrouping: false })}
+        {reading.unit && ' ' + reading.unit}{reading.productName && ' · ' + reading.productName}
+        {reading.samplingPoint && ' · ' + reading.samplingPoint}</dd>
+    </div>)}</dl> : <p>Sin mediciones registradas.</p>}
+  </>
+}
+
+export function RecordPage() {
+  const { id = '' } = useParams()
+  const record = useLiveQuery(async () => {
+    const result = await getRecord(id)
+    if (!result) return null
+    const { log } = result
+    const [organization, aqueduct, plant] = await Promise.all([
+      db.organizations.get(log.organizationId), db.aqueducts.get(log.aqueductId), db.plants.get(log.plantId),
+    ])
+    return { ...result, organization, aqueduct, plant }
+  }, [id])
+  if (record === undefined) return <p role="status">Cargando registro…</p>
+  if (!record) return <p role="alert">Registro no encontrado.</p>
+  const suffix = '?planta=' + record.log.plantId
+  return <>
+    <Link to={'/historial' + suffix}>Volver al historial</Link>
+    <div className="section-header"><h1>Detalle del registro</h1><Link className="button" to={'/registro/' + id + '/corregir' + suffix}>Corregir registro</Link></div>
+    <section className="card">
+      <p className="badge">Guardado en este dispositivo</p>
+      {record.pending > 0 && <p>Pendiente de sincronización</p>}
+      {record.log.seeded && <p>Registro ficticio de demostración</p>}
+      <dl className="values">
+        <div><dt>Organización</dt><dd>{record.organization?.name}</dd></div>
+        <div><dt>Acueducto</dt><dd>{record.aqueduct?.name}</dd></div>
+        <div><dt>Planta</dt><dd>{record.plant?.name}</dd></div>
+      </dl>
+      <RecordValues {...record} />
+    </section>
+    <section className="card"><h2>Historial de revisiones</h2>
+      {record.revisions.map(revision => <details key={revision.id}>
+        <summary>Versión {revision.version} · {revision.reason}</summary>
+        <p>{formatTime(revision.changedAt)} · {revision.changedBy}</p>
+        <RecordValues {...revision.snapshot} />
+      </details>)}
+    </section>
+  </>
+}

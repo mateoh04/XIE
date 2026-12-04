@@ -1,0 +1,60 @@
+import { test, expect, type Page } from '@playwright/test'
+
+async function create(page: Page, person: string, flow: string) {
+  await page.getByRole('link', { name: 'Nuevo registro' }).click()
+  await page.getByLabel('Responsable').fill(person)
+  await page.getByLabel('Caudal (L/s)').fill(flow)
+  await page.getByRole('button', { name: 'Guardar registro' }).click()
+  await expect(page.getByText('Guardado en este dispositivo', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/registro\/[a-f0-9-]{36}\?planta=/)
+}
+
+test('persiste registros, revisiones y operaciones sin conexión', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await create(page, 'Operador ficticio en línea', '1,25')
+  const onlineRecord = page.url()
+  await page.getByRole('link', { name: 'Volver al historial' }).click()
+  await expect(page.getByText('Operador ficticio en línea')).toBeVisible()
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('Sin conexión', { exact: true })).toBeVisible()
+  await expect(page.getByText('Operador ficticio en línea')).toBeVisible()
+  await create(page, 'Operador ficticio sin red', '0')
+  const offlineRecord = page.url()
+  await expect(page.getByText('0 L/s').filter({ visible: true })).toBeVisible()
+
+  await page.goto(onlineRecord)
+  await page.getByRole('link', { name: 'Corregir registro' }).click()
+  await page.getByLabel('Caudal (L/s)').fill('2,75')
+  await page.getByLabel('Motivo de la corrección').fill('Lectura revisada sin conexión')
+  await page.getByRole('button', { name: 'Guardar corrección' }).click()
+  await expect(page.getByText('2,75 L/s').filter({ visible: true })).toBeVisible()
+  await page.getByText('Versión 1 · Creación del registro').click()
+  await expect(page.getByText('1,25 L/s')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('2,75 L/s').filter({ visible: true })).toBeVisible()
+  await page.getByText('Versión 1 · Creación del registro').click()
+  await expect(page.getByText('1,25 L/s')).toBeVisible()
+  await page.goto(offlineRecord)
+  await expect(page.getByText('0 L/s').filter({ visible: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Ajustes' }).click()
+  await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
+})
+
+test('recupera un borrador tras recargar sin crear un registro', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Nuevo registro' }).click()
+  await page.getByLabel('Observaciones generales').fill('Borrador ficticio sin guardar')
+  await expect(page.getByText('Borrador guardado en este dispositivo')).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByLabel('Observaciones generales')).toHaveValue('Borrador ficticio sin guardar')
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await page.getByLabel('Buscar por responsable o notas').fill('Borrador ficticio')
+  await expect(page.getByText('No hay registros que coincidan con los filtros.')).toBeVisible()
+})

@@ -1,0 +1,144 @@
+import type { Aggregate, Log, Measurement, Parameter, Scope } from '../domain/models'
+import { correctionReason, validateLog, validateReading, type LogInput } from '../domain/validation'
+import { localTime } from '../domain/time'
+import { db, type XieDatabase } from './database'
+
+export async function saveLog(database: XieDatabase, input: LogInput, options: {
+  correction?: { id: string; expectedVersion: number; reason: string }
+  draft?: { id: string; writeId: string }
+  seeded?: boolean
+  expectedParameterSignature?: string
+} = {}) {
+  const data = validateLog(input)
+  const { correction } = options
+  const reason = correction ? correctionReason.safeParse(correction.reason) : undefined
+  if (reason && !reason.success) throw new Error('Escribe el motivo de la corrección.')
+  return database.transaction('rw', [
+    database.organizations, database.aqueducts, database.plants, database.plantParameters,
+    database.operationLogs, database.measurements, database.logRevisions, database.outbox, database.drafts,
+  ], async () => {
+    const { organizationId, aqueductId, plantId } = data
+    const [org, aqueduct, plant] = await Promise.all([
+      database.organizations.get(organizationId), database.aqueducts.get(aqueductId), database.plants.get(plantId),
+    ])
+    if (!org || aqueduct?.organizationId !== org.id || plant?.aqueductId !== aqueductId) {
+      throw new Error('La organización, el acueducto y la planta no corresponden.')
+    }
+    const current = correction ? await database.operationLogs.get(correction.id) : undefined
+    if (correction && (!current || current.version !== correction.expectedVersion)) {
+      throw new Error('El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
+    }
+    if (current && (current.plantId !== plantId || current.aqueductId !== aqueductId || current.organizationId !== organizationId)) {
+      throw new Error('Una corrección no puede trasladar el registro a otra planta.')
+    }
+    const id = current?.id ?? crypto.randomUUID()
+    const now = new Date().toISOString()
+    const log: Log = {
+      id, organizationId, aqueductId, plantId, recordedAt: data.recordedAt, responsibleName: data.responsibleName,
+      notes: data.notes, maintenanceDescription: data.maintenanceDescription, createdAt: current?.createdAt ?? now,
+      updatedAt: now, version: (current?.version ?? 0) + 1, seeded: current?.seeded ?? options.seeded ?? false,
+    }
+    const previous = current ? await database.measurements.where('logId').equals(id).toArray() : []
+    const active = await activeParameters(plantId, database)
+    const parameters = editableParameters(active, previous)
+    if (options.expectedParameterSignature !== undefined &&
+        options.expectedParameterSignature !== parameterSignature(parameters)) {
+      throw new Error('La configuración de la planta cambió. Abre el formulario de nuevo.')
+    }
+    const measurements: Measurement[] = []
+    for (const parameter of parameters) {
+      const reading = data.readings[parameter.id]
+      const value = validateReading(parameter, reading)
+      if (value === undefined) continue
+      const before = previous.find(item => item.parameterId === parameter.id)
+      measurements.push({
+        id: before?.id ?? crypto.randomUUID(), logId: id, parameterId: parameter.id,
+        parameterCode: parameter.code, parameterLabel: parameter.label, parameterVersion: parameter.version,
+        unit: parameter.unit, value, productName: reading?.productName || undefined, samplingPoint: before?.samplingPoint,
+      })
+    }
+    if (Object.keys(data.readings).some(key => !parameters.some(parameter => parameter.id === key))) {
+      throw new Error('La configuración de la planta cambió. Abre el formulario de nuevo.')
+    }
+    const snapshot: Aggregate = { log, measurements }
+    await database.operationLogs.put(log)
+    await database.measurements.where('logId').equals(id).delete()
+    await database.measurements.bulkAdd(measurements)
+    await database.logRevisions.add({
+      id: crypto.randomUUID(), logId: id, version: log.version, changedAt: now, changedBy: log.responsibleName,
+      reason: reason?.data ?? 'Creación del registro', snapshot,
+    })
+    if (!options.seeded) {
+      await database.outbox.add({
+        operationId: crypto.randomUUID(), organizationId, entityType: 'operationLog', entityId: id,
+        operationType: current ? 'update' : 'create', payload: snapshot, baseVersion: log.version - 1,
+        targetVersion: log.version, createdAt: now, attempts: 0, status: 'pending', lastError: null,
+      })
+    }
+    if (options.draft) {
+      const draft = await database.drafts.get(options.draft.id)
+      if (draft?.writeId === options.draft.writeId) await database.drafts.delete(draft.id)
+    }
+    return log
+  })
+}
+
+export async function activeParameters(plantId: string, database = db) {
+  const parameters = await database.plantParameters.where('plantId').equals(plantId).sortBy('displayOrder')
+  return parameters.filter(parameter => parameter.active)
+}
+
+export function parameterSignature(parameters: Parameter[]) {
+  return JSON.stringify(parameters.map(({ id, code, label, unit, version, required, productName }) =>
+    [id, code, label, unit, version, required, productName]))
+}
+
+export function editableParameters(active: Parameter[], previous: Measurement[]): Parameter[] {
+  const historical = previous.map((measurement, index) => ({
+    id: measurement.parameterId, plantId: '', code: measurement.parameterCode,
+    label: measurement.parameterLabel, unit: measurement.unit, version: measurement.parameterVersion,
+    active: true, required: active.find(parameter => parameter.id === measurement.parameterId)?.required ?? false,
+    displayOrder: index, productName: measurement.productName,
+  }))
+  return [...historical, ...active.filter(parameter => !previous.some(item => item.parameterId === parameter.id))]
+}
+
+export function getRecord(id: string, database = db) {
+  return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox], async () => {
+    const log = await database.operationLogs.get(id)
+    if (!log) return null
+    const measurements = await database.measurements.where('logId').equals(id).toArray()
+    const revisions = await database.logRevisions.where('logId').equals(id).sortBy('version')
+    const pending = await database.outbox.where('entityId').equals(id).count()
+    return { log, measurements, revisions: revisions.reverse(), pending }
+  })
+}
+
+export function logsForPlant(plantId: string, database = db) {
+  return database.operationLogs.where('[plantId+recordedAt]').between([plantId, ''], [plantId, '\uffff']).reverse().toArray()
+}
+
+export function pendingForOrganization(organizationId: string, database = db) {
+  return database.outbox.where('[organizationId+status]').equals([organizationId, 'pending']).sortBy('createdAt')
+}
+
+export function filterHistory(logs: Log[], from: string, to: string, search: string) {
+  const term = search.trim().toLocaleLowerCase('es-CO')
+  return logs.filter(log => {
+    const date = localTime(new Date(log.recordedAt)).slice(0, 10)
+    return (!from || date >= from) && (!to || date <= to) &&
+      [log.responsibleName, log.notes].some(text => text.toLocaleLowerCase('es-CO').includes(term))
+  })
+}
+
+export function dashboardCounts(logs: Log[], now = new Date()) {
+  const today = localTime(now).slice(0, 10)
+  return {
+    monthly: logs.filter(log => localTime(new Date(log.recordedAt)).startsWith(today.slice(0, 7))).length,
+    today: logs.filter(log => localTime(new Date(log.createdAt)).startsWith(today)).length,
+  }
+}
+
+export function scopeOf(log: Log): Scope {
+  return { organizationId: log.organizationId, aqueductId: log.aqueductId, plantId: log.plantId }
+}
