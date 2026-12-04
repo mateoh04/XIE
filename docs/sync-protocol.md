@@ -21,6 +21,8 @@ El servidor rechaza claves desconocidas. El límite es de 256 mediciones y 256 K
 
 ## Autorización y transacción
 
+El acceso a `auth.uid()` pasa por `xie_sync.actor()`, una función privada sin argumentos, con ruta de búsqueda fija y acceso restringido al propietario interno del RPC. Esto evita delegar al rol de escritura privilegios sobre el esquema `auth` administrado por Supabase.
+
 El RPC es `SECURITY DEFINER`, con `search_path` fijo en `pg_catalog, pg_temp`, objetos de aplicación cualificados y sin SQL dinámico. Solo `authenticated` puede ejecutarlo. Su propietario `xie_sync_writer` carece de acceso interactivo y de privilegio BYPASSRLS. Tiene permisos específicos para leer el ámbito, bloquear filas, escribir registros y lecturas, y anexar revisiones y recibos. Las políticas del rol interno no se conceden al usuario normal. Las revisiones y los recibos no tienen permisos de modificación para el RPC. Los clientes autenticados mantienen el acceso directo de solo lectura y carecen de acceso directo a los recibos.
 
 Primero se comprueba la membresía activa de gestor y se bloquea su fila con `FOR SHARE`. Si la revocación toma el bloqueo primero, la escritura espera, vuelve a evaluar el estado y se deniega. Si la escritura toma el bloqueo primero, la revocación espera su finalización y las solicitudes siguientes se deniegan. La integración verifica la primera carrera observando los bloqueos con PostgreSQL. Los reintentos siempre vuelven a verificar la membresía antes de consultar un recibo.

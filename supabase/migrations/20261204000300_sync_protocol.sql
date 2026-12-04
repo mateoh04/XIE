@@ -28,8 +28,7 @@ revoke all on public.applied_operations from public, anon, authenticated;
 
 create role xie_sync_writer nologin noinherit nobypassrls;
 grant xie_sync_writer to postgres;
-grant usage on schema public, auth to xie_sync_writer;
-grant execute on function auth.uid() to xie_sync_writer;
+grant usage on schema public to xie_sync_writer;
 grant select on public.organization_members, public.plants, public.plant_parameters,
   public.operation_logs, public.measurements, public.applied_operations to xie_sync_writer;
 -- PostgreSQL requires an UPDATE privilege to take these row locks.
@@ -41,10 +40,25 @@ grant update (recorded_at, responsible_name, notes, maintenance_description, upd
   on public.operation_logs to xie_sync_writer;
 grant delete on public.measurements to xie_sync_writer;
 
+create schema xie_sync;
+revoke all on schema xie_sync from public, anon, authenticated;
+grant usage on schema xie_sync to xie_sync_writer;
+
+-- Supabase owns auth and does not grant the migration executor delegation on it.
+create function xie_sync.actor()
+returns uuid
+language sql stable security definer
+set search_path = pg_catalog, pg_temp
+as $actor$
+  select auth.uid()
+$actor$;
+revoke all on function xie_sync.actor() from public, anon, authenticated;
+grant execute on function xie_sync.actor() to xie_sync_writer;
+
 create policy sync_member_read on public.organization_members for select to xie_sync_writer
-  using (user_id = (select auth.uid()));
+  using (user_id = (select xie_sync.actor()));
 create policy sync_member_lock on public.organization_members for update to xie_sync_writer
-  using (user_id = (select auth.uid())) with check (false);
+  using (user_id = (select xie_sync.actor())) with check (false);
 create policy sync_plant_read on public.plants for select to xie_sync_writer using (true);
 create policy sync_plant_lock on public.plants for update to xie_sync_writer using (true) with check (false);
 create policy sync_parameter_read on public.plant_parameters for select to xie_sync_writer using (true);
@@ -56,14 +70,10 @@ create policy sync_measurement_read on public.measurements for select to xie_syn
 create policy sync_measurement_insert on public.measurements for insert to xie_sync_writer with check (true);
 create policy sync_measurement_delete on public.measurements for delete to xie_sync_writer using (true);
 create policy sync_revision_insert on public.log_revisions for insert to xie_sync_writer
-  with check (changed_by = (select auth.uid()));
+  with check (changed_by = (select xie_sync.actor()));
 create policy sync_receipt_read on public.applied_operations for select to xie_sync_writer using (true);
 create policy sync_receipt_insert on public.applied_operations for insert to xie_sync_writer
-  with check (actor_id = (select auth.uid()));
-
-create schema xie_sync;
-revoke all on schema xie_sync from public, anon, authenticated;
-grant usage on schema xie_sync to xie_sync_writer;
+  with check (actor_id = (select xie_sync.actor()));
 
 create function xie_sync.snapshot(tenant uuid, entity uuid)
 returns jsonb
@@ -100,7 +110,7 @@ set search_path = pg_catalog, pg_temp
 set timezone = 'UTC'
 as $apply$
 declare
-  actor uuid := auth.uid();
+  actor uuid := xie_sync.actor();
   uuid_format constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   time_format constant text := '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$';
   denied constant jsonb := '{"status":"forbidden"}';

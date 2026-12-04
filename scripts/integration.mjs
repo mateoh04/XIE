@@ -149,6 +149,8 @@ try {
   await main()
 } catch (error) {
   // Keep credential-bearing service responses and browser reports out of logs.
+  const testLocation = error instanceof Error && error.stack?.match(/sync-rpc-tests\.mjs:\d+:\d+/)
+  if (testLocation) console.error('Comprobación RPC fallida en ' + testLocation[0])
   if (error instanceof Error && /^(Falló el paso |Se requiere |Inicia Supabase |La URL |Faltan claves |Auth o Data |No se pudo provisionar |Deben pasar )/.test(error.message)) {
     console.error(error.message)
   } else {
