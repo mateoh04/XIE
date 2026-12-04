@@ -11,7 +11,7 @@ TASK-002 habilita un acceso en línea separado de la demostración. La bitácora
 | aqueducts, plants, plant_parameters | Catálogo operativo e identificación de la organización en cada nivel |
 | operation_logs, measurements, log_revisions | Agregado operativo, unidades y versiones históricas, y revisiones |
 
-Las claves foráneas compuestas impiden asociar filas de organizaciones distintas. Las mediciones conservan la identificación, etiqueta, unidad y versión del parámetro como datos históricos. La migración habilita RLS en todas las tablas. El rol `anon` carece de acceso, `authenticated` tiene únicamente SELECT. Las políticas filtran membresías por `auth.uid()` y cada fila de negocio por sus membresías activas. La asignación o revocación de membresías corresponde a un administrador confiable. Todavía no existe un protocolo de escritura del agregado ni sincronización.
+Las claves foráneas compuestas impiden asociar filas de organizaciones distintas. Las mediciones conservan la identificación, etiqueta, unidad y versión del parámetro como datos históricos. Las migraciones habilitan RLS en todas las tablas. El rol `anon` carece de acceso y el acceso directo de `authenticated` a las tablas de negocio se limita a SELECT. Las políticas filtran membresías por `auth.uid()` y cada fila de negocio por sus membresías activas. La asignación o revocación de membresías corresponde a un administrador confiable. El agregado remoto se escribe a través del RPC y la interfaz todavía carece de sincronización.
 
 ## Autenticación y límites
 
@@ -46,6 +46,8 @@ En Windows puedes usar Docker Desktop y WSL 2. En esa plataforma instala las dep
 `npm run test` ejecuta las mismas aserciones SQL en PGlite con roles y claims de prueba. La verificación de emisión de JWT, PostgREST y login real corresponde a **Supabase integration**.
 
 ## Requisitos para TASK-003
+
+TASK-003.1 habilita `apply_operation_log` con comprobación de membresía, control de versión, transacción del agregado y recibo privado. La integración de CI también ejecuta el RPC con tokens ordinarios y verifica concurrencia y reversión. [Contrato del RPC](sync-protocol.md)
 
 El cliente autenticado conserva la sesión solo en memoria. Antes de habilitar edición autenticada sin conexión se requiere una estrategia para proteger las sesiones y aislar el almacenamiento local por organización. El protocolo de escritura de TASK-003 deberá validar el agregado de forma atómica, usar las claves de planta de cada medición, conservar las instantáneas y verificar membresía al aceptar una operación.
 

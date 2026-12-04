@@ -22,6 +22,7 @@ test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', asy
       await pg.exec(await readFile(migrations + name, 'utf8'))
     }
     await pg.exec(await readFile('tests/sql/tenant-rls.sql', 'utf8'))
+    await pg.exec(await readFile('tests/sql/sync-protocol.sql', 'utf8'))
     expect((await pg.query('select count(*) as count from public.organizations')).rows).toEqual([{ count: 0 }])
   } finally {
     await pg.close()
