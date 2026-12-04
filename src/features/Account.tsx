@@ -1,106 +1,306 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Route, Routes, useNavigate } from 'react-router'
+import type { Session } from '@supabase/supabase-js'
+import { OfflineText, useStatus } from '../app/Status'
+import { WorkspaceContext } from '../app/WorkspaceContext'
+import { WorkspaceView } from '../app/WorkspaceView'
+import { authorizedCatalog } from '../infrastructure/catalog'
 import { supabase } from '../infrastructure/supabase'
+import { ActiveVault, blockVault, defaultInactivityMinutes, defaultOfflineDays, localVaults, provision, scopeKey, unlock,
+  type Catalog, type VaultScope } from '../infrastructure/vault'
 
-type Plant = { id: string; name: string }
-type Aqueduct = { id: string; name: string; plants: Plant[] }
-type Organization = { id: string; name: string; aqueducts: Aqueduct[] }
+const offlineRequired = 'Se requiere verificar el acceso en línea.'
+type Directory = Awaited<ReturnType<typeof localVaults>>
 
-function Organizations({ client }: { client: SupabaseClient }) {
-  const [organizations, setOrganizations] = useState<Organization[]>()
-  const [error, setError] = useState(false)
-  useEffect(() => {
-    const request = new AbortController()
-    void (async () => {
-      try {
-        const result = await client.from('organizations').select('id,name,aqueducts(id,name,plants(id,name))')
-          .order('name').abortSignal(request.signal)
-        if (result.error) throw result.error
-        if (!request.signal.aborted) setOrganizations(result.data)
-      } catch {
-        if (!request.signal.aborted) setError(true)
-      }
-    })()
-    return () => request.abort()
-  }, [client])
-
-  if (error) return <p role="alert">No se pudieron consultar las organizaciones. Revisa la conexión e inicia sesión nuevamente.</p>
-  if (!organizations) return <p role="status">Consultando organizaciones…</p>
-  if (!organizations.length) return <p>Tu cuenta todavía no tiene una organización asignada.</p>
-  return <ul>{organizations.map(organization => <li key={organization.id}>
-    <strong>{organization.name}</strong>
-    {organization.aqueducts.length > 0 && <ul>{organization.aqueducts.map(aqueduct => <li key={aqueduct.id}>
-      {aqueduct.name}
-      {aqueduct.plants.length > 0 && <ul>{aqueduct.plants.map(plant => <li key={plant.id}>{plant.name}</li>)}</ul>}
-    </li>)}</ul>}
-  </li>)}</ul>
-}
-
-function AccountSession({ client }: { client: SupabaseClient }) {
+export default function Account() {
+  const navigate = useNavigate()
+  const { online } = useStatus()
   const [session, setSession] = useState<Session | null>(null)
-  const [ready, setReady] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [ready, setReady] = useState(!supabase)
+  const [active, setActive] = useState<ActiveVault>()
+  const activeRef = useRef<ActiveVault | undefined>(undefined)
+  const userRef = useRef<string | undefined>(undefined)
+  const action = useRef<AbortController | undefined>(undefined)
+  const channel = useRef<BroadcastChannel | undefined>(undefined)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [directory, setDirectory] = useState<Directory>([])
+  const [catalog, setCatalog] = useState<{ user: string; entries: Catalog[] }>()
+  const [check, setCheck] = useState(0)
+  const [chosen, setChosen] = useState('')
+  const [offlineChoice, setOfflineChoice] = useState('')
+  const [enable, setEnable] = useState(false)
+  const [warn, setWarn] = useState(false)
+  const user = session?.user.id
+
+  const close = useCallback((announce = false) => {
+    action.current?.abort()
+    const previous = activeRef.current
+    activeRef.current = undefined
+    previous?.close()
+    if (announce && previous) channel.current?.postMessage({ lock: scopeKey(previous.scope) })
+    setActive(undefined)
+    setBusy(false)
+    setWarn(false)
+  }, [])
+
   useEffect(() => {
-    const { data } = client.auth.onAuthStateChange((_event, next) => {
+    const connection = supabase?.auth.onAuthStateChange((_event, next) => {
+      const nextUser = next?.user.id
+      if (nextUser !== userRef.current) {
+        close(true)
+        setDirectory([])
+        setCatalog(undefined)
+        setChosen('')
+        setOfflineChoice('')
+        setEnable(false)
+        userRef.current = nextUser
+      }
       setSession(next)
       setReady(true)
     })
-    return () => data.subscription.unsubscribe()
-  }, [client])
+    const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('xie-vault-lock') : undefined
+    channel.current = bus
+    if (bus) bus.onmessage = event => {
+      const current = activeRef.current
+      if (current && (event.data?.lock === scopeKey(current.scope) || event.data?.logout === current.scope.userId)) close()
+      if (event.data?.logout === userRef.current && userRef.current) void supabase?.auth.signOut({ scope: 'local' })
+    }
+    return () => {
+      connection?.data.subscription.unsubscribe()
+      bus?.close()
+      channel.current = undefined
+      action.current?.abort()
+      activeRef.current?.close()
+      activeRef.current = undefined
+    }
+  }, [close])
+
+  useEffect(() => {
+    if (!ready) return
+    const request = new AbortController()
+    void localVaults(user).then(rows => { if (!request.signal.aborted) setDirectory(rows) }, () => {
+      if (!request.signal.aborted) setError('No se pudo consultar el almacenamiento protegido.')
+    })
+    return () => request.abort()
+  }, [user, ready, active, check])
+
+  useEffect(() => {
+    if (!user || !supabase || !online) return
+    const request = new AbortController()
+    const client = supabase
+    void (async () => {
+      try {
+        const entries = await authorizedCatalog(client, user, request.signal)
+        if (request.signal.aborted || userRef.current !== user) return
+        const rows = await localVaults(user)
+        if (request.signal.aborted || userRef.current !== user) return
+        const unavailable = rows.filter(row => !entries.some(entry => entry.organization.id === row.organizationId))
+        const current = activeRef.current
+        const lostAccess = current && !entries.some(entry => entry.organization.id === current.scope.organizationId)
+        if (lostAccess) close(true)
+        await Promise.all(unavailable.map(blockVault))
+        if (!request.signal.aborted && userRef.current === user) {
+          if (lostAccess) setError(offlineRequired)
+          setCatalog({ user, entries })
+          setDirectory(rows.map(row => unavailable.includes(row) ? { ...row, blocked: true } : row))
+        }
+      } catch {
+        if (!request.signal.aborted) setError('No se pudo verificar el acceso en línea. Intenta de nuevo.')
+      }
+    })()
+    return () => request.abort()
+  }, [user, online, check, close])
+
+  useEffect(() => {
+    const recheck = () => setCheck(value => value + 1)
+    window.addEventListener('focus', recheck)
+    return () => window.removeEventListener('focus', recheck)
+  }, [])
+
+  useEffect(() => {
+    if (!active) return
+    let last = Date.now()
+    const touch = () => { last = Date.now() }
+    const tick = () => {
+      const now = Date.now()
+      if (now >= active.policy.expiresAt || now + 60000 < active.policy.verifiedAt) {
+        close(true)
+        setError(offlineRequired)
+      } else if (now - last >= active.policy.inactivityMinutes * 60000) {
+        close(true)
+        setError('El espacio se bloqueó por inactividad.')
+      } else setWarn(active.policy.expiresAt - now < 86400000)
+    }
+    const timer = window.setInterval(tick, 1000)
+    const pageHide = () => close()
+    window.addEventListener('pagehide', pageHide)
+    document.addEventListener('visibilitychange', tick)
+    window.addEventListener('pointerdown', touch)
+    window.addEventListener('keydown', touch)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide', pageHide)
+      document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('pointerdown', touch)
+      window.removeEventListener('keydown', touch)
+    }
+  }, [active, close])
+
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!supabase) return
     const form = event.currentTarget
     const fields = new FormData(form)
     setBusy(true)
     setError('')
     try {
-      const result = await client.auth.signInWithPassword({
+      const result = await supabase.auth.signInWithPassword({
         email: String(fields.get('email') ?? '').trim(), password: String(fields.get('password') ?? ''),
       })
       if (result.error) throw result.error
-      form.reset()
     } catch {
       setError('No se pudo iniciar sesión. Verifica tus datos y tu conexión.')
-    } finally { setBusy(false) }
+    } finally {
+      form.reset()
+      setBusy(false)
+    }
   }
+
   async function signOut() {
+    close(true)
+    if (userRef.current) channel.current?.postMessage({ logout: userRef.current })
     setBusy(true)
     setError('')
+    navigate('/acceso', { replace: true })
     try {
-      const result = await client.auth.signOut({ scope: 'local' })
-      if (result.error) throw result.error
+      const result = await supabase?.auth.signOut({ scope: 'local' })
+      if (result?.error) throw result.error
     } catch {
-      setError('No se pudo cerrar la sesión. Para salir de este dispositivo, cierra o recarga la pestaña.')
+      // Reload drops the SDK's in-memory session even if the remote sign-out request failed.
+      location.replace('/acceso')
     } finally { setBusy(false) }
   }
-  if (!ready) return <p role="status">Preparando acceso…</p>
-  return <>
+
+  const entries = catalog?.user === user ? catalog?.entries ?? [] : []
+  const selected = entries.find(item => item.organization.id === chosen) ?? entries[0]
+  const rows = directory.filter(row => !user || row.userId === user)
+  const available = user
+    ? rows.find(row => row.organizationId === selected?.organization.id)
+    : rows.find(row => row.id === offlineChoice) ?? rows[0]
+
+  async function enter(event: FormEvent<HTMLFormElement>, create: boolean) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const passphrase = String(fields.get('passphrase') ?? '')
+    if (create && passphrase !== fields.get('confirmPassphrase')) {
+      setError('Las frases de acceso deben coincidir.')
+      return
+    }
+    const target: VaultScope | undefined = user && selected
+      ? { userId: user, organizationId: selected.organization.id } : available
+    if (!target || (user && target.userId !== user) || (create && (!user || !online))) return
+    setBusy(true)
+    setError('')
+    action.current?.abort()
+    const request = new AbortController()
+    action.current = request
+    const expectedUser = userRef.current
+    try {
+      let entry: Catalog | undefined
+      const days = Number(fields.get('days') ?? defaultOfflineDays)
+      const minutes = Number(fields.get('minutes') ?? defaultInactivityMinutes)
+      if (user && online && supabase) {
+        const authorized = await authorizedCatalog(supabase, user, request.signal)
+        entry = authorized.find(item => item.organization.id === target.organizationId)
+        if (!entry) {
+          await blockVault(target)
+          channel.current?.postMessage({ lock: scopeKey(target) })
+          throw new Error(offlineRequired)
+        }
+      }
+      if (request.signal.aborted || expectedUser !== userRef.current) return
+      if (create && !entry?.plants.length) throw new Error('La organización no tiene una planta autorizada para descargar.')
+      const workspace = create
+        ? await provision(target, entry!, passphrase, days, minutes)
+        : await unlock(target, passphrase, entry && fields.get('renew') === 'yes' ? { catalog: entry, days, minutes } : undefined)
+      if (request.signal.aborted || expectedUser !== userRef.current) {
+        workspace.close()
+        return
+      }
+      activeRef.current = workspace
+      setActive(workspace)
+      setEnable(false)
+      navigate('/acceso/', { replace: true })
+    } catch (failure) {
+      if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : 'No se pudo abrir el espacio protegido.')
+    } finally {
+      form.reset()
+      if (action.current === request) setBusy(false)
+    }
+  }
+
+  if (active && (!user || active.scope.userId === user)) return <WorkspaceContext.Provider value={active}>
+    <Routes><Route path="/acceso/*" element={<WorkspaceView controls={<div className="actions">
+      <span>{user && online ? 'Sesión en línea · espacio local' : 'Acceso local sin conexión'}</span>
+      {warn && <span role="status">El acceso local vence en menos de un día.</span>}
+      <button onClick={() => { close(true); navigate('/acceso', { replace: true }) }}>Bloquear espacio</button>
+      {user && <button onClick={() => void signOut()}>Cerrar sesión</button>}
+    </div>} />} /></Routes>
+  </WorkspaceContext.Provider>
+
+  return <main>
+    <Link to="/">Volver a la demostración</Link>
+    <h1>Acceso de organizaciones</h1>
+    <p><OfflineText />.</p>
     {error && <p role="alert" className="error">{error}</p>}
-    {session ? <section className="card">
-      <div className="section-header"><h2>Mis organizaciones</h2>
-        <button disabled={busy} onClick={() => void signOut()}>Cerrar sesión</button>
-      </div>
-      <Organizations key={session.user.id} client={client} />
-    </section> : <form className="card" onSubmit={signIn}>
-      <fieldset disabled={busy}>
+    {!ready ? <p role="status">Preparando acceso…</p> : user ? <section className="card">
+      <div className="section-header"><h2>Mis organizaciones</h2><button disabled={busy} onClick={() => void signOut()}>Cerrar sesión</button></div>
+      {catalog?.user === user ? entries.length === 0 ? <p>Tu cuenta todavía no tiene una organización asignada.</p> :
+        <ul>{entries.map(entry => <li key={entry.organization.id}><strong>{entry.organization.name}</strong>
+          <ul>{entry.aqueducts.map(aqueduct => <li key={aqueduct.id}>{aqueduct.name}
+            <ul>{entry.plants.filter(plant => plant.aqueductId === aqueduct.id).map(plant => <li key={plant.id}>{plant.name}</li>)}</ul>
+          </li>)}</ul>
+        </li>)}</ul> : <p role="status">{online ? 'Consultando organizaciones…' : offlineRequired}</p>}
+      {entries.length > 0 && <label>Organización autorizada
+        <select value={selected?.organization.id} onChange={event => { setChosen(event.target.value); setEnable(false) }}>
+          {entries.map(entry => <option key={entry.organization.id} value={entry.organization.id}>Elegir {entry.organization.name}</option>)}
+        </select>
+      </label>}
+      {selected && !available && !enable && <button disabled={!online || busy} onClick={() => setEnable(true)}>Habilitar acceso sin conexión</button>}
+    </section> : supabase ? <form className="card" onSubmit={signIn}>
+      <fieldset disabled={busy || !online}>
         <legend>Credenciales de la organización</legend>
         <div className="fields">
           <label>Correo electrónico<input type="email" name="email" autoComplete="username" required /></label>
           <label>Contraseña<input type="password" name="password" autoComplete="current-password" required /></label>
         </div>
+        <button>{busy ? 'Ingresando…' : 'Iniciar sesión'}</button>
       </fieldset>
-      <button disabled={busy}>{busy ? 'Ingresando…' : 'Iniciar sesión'}</button>
+    </form> : <p className="card" role="status">El acceso de organizaciones requiere configurar Supabase con una clave pública.</p>}
+    {ready && (available || (user && enable)) && <form className="card" onSubmit={event => void enter(event, !available)}>
+      <h2>{available ? 'Espacio de trabajo bloqueado' : 'Proteger el acceso local'}</h2>
+      {!user && <label>Espacio guardado
+        <select value={available?.id} onChange={event => setOfflineChoice(event.target.value)}>
+          {rows.map(row => <option value={row.id} key={row.id}>Cuenta {row.userId.slice(-8)} · organización {row.organizationId.slice(-8)}</option>)}
+        </select>
+      </label>}
+      {available?.blocked && <p>{offlineRequired}</p>}
+      <fieldset disabled={busy || Boolean(available?.blocked && (!user || !online))}>
+        <legend>Frase local</legend>
+        <label>Frase de acceso local<input name="passphrase" type="password" minLength={14} maxLength={256} required autoComplete={available ? 'current-password' : 'new-password'} /></label>
+        {!available && <label>Confirmar frase local<input name="confirmPassphrase" type="password" minLength={14} maxLength={256} required autoComplete="new-password" /></label>}
+        <p>Usa al menos 14 caracteres y una frase distinta de tu contraseña de Supabase. Si la olvidas, los datos pendientes podrían ser irrecuperables. Habilita el acceso solo en un dispositivo de confianza.</p>
+        {online && user && <>
+          {available && <label><input name="renew" value="yes" type="checkbox" defaultChecked /> Renovar permiso y descargar catálogo</label>}
+          <div className="fields">
+            <label>Días de acceso local<input name="days" type="number" min={1} max={7} defaultValue={defaultOfflineDays} required /></label>
+            <label>Minutos de inactividad antes del bloqueo<input name="minutes" type="number" min={1} max={30} defaultValue={defaultInactivityMinutes} required /></label>
+          </div>
+        </>}
+        <button>{busy ? 'Preparando espacio…' : available ? 'Desbloquear espacio' : 'Crear espacio protegido'}</button>
+      </fieldset>
     </form>}
-  </>
-}
-
-export default function Account() {
-  return <main>
-    <Link to="/">Volver a la demostración</Link>
-    <h1>Acceso de organizaciones</h1>
-    <p>Consulta en línea los acueductos y plantas de las organizaciones que te asignaron. Los registros de la demostración se guardan aparte en este dispositivo.</p>
-    {supabase ? <AccountSession client={supabase} /> : <p className="card" role="status">El acceso de organizaciones requiere configurar Supabase con una clave pública.</p>}
   </main>
 }

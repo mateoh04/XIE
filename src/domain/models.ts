@@ -1,6 +1,6 @@
 export interface Organization { id: string; name: string; isDemo: boolean }
 export interface Aqueduct { id: string; organizationId: string; name: string; location: string }
-export interface Plant { id: string; aqueductId: string; name: string }
+export interface Plant { id: string; aqueductId: string; name: string; available?: boolean }
 export interface Parameter {
   id: string; plantId: string; code: string; label: string; unit: string
   required: boolean; active: boolean; displayOrder: number; version: number; productName?: string

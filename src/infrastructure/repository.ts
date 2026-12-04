@@ -1,13 +1,16 @@
-import type { Aggregate, Log, Measurement, Parameter, Scope } from '../domain/models'
+import type { Aggregate, Log, Measurement, OutboxOperation, Parameter, Scope } from '../domain/models'
 import { correctionReason, validateLog, validateReading, type LogInput } from '../domain/validation'
 import { localTime } from '../domain/time'
-import { db, type XieDatabase } from './database'
+import type { XieDatabase } from './database'
+import { buildOperationRequest } from '../domain/build-operation'
+import type { Workspace } from './vault'
 
 export async function saveLog(database: XieDatabase, input: LogInput, options: {
   correction?: { id: string; expectedVersion: number; reason: string }
   draft?: { id: string; writeId: string }
   seeded?: boolean
   expectedParameterSignature?: string
+  actorId?: string
 } = {}) {
   const data = validateLog(input)
   const { correction } = options
@@ -21,7 +24,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     const [org, aqueduct, plant] = await Promise.all([
       database.organizations.get(organizationId), database.aqueducts.get(aqueductId), database.plants.get(plantId),
     ])
-    if (!org || aqueduct?.organizationId !== org.id || plant?.aqueductId !== aqueductId) {
+    if (!org || aqueduct?.organizationId !== org.id || plant?.aqueductId !== aqueductId || plant.available === false) {
       throw new Error('La organización, el acueducto y la planta no corresponden.')
     }
     const current = correction ? await database.operationLogs.get(correction.id) : undefined
@@ -61,20 +64,21 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       throw new Error('La configuración de la planta cambió. Abre el formulario de nuevo.')
     }
     const snapshot: Aggregate = { log, measurements }
+    const revision = {
+      id: crypto.randomUUID(), logId: id, version: log.version, changedAt: now,
+      changedBy: options.actorId ?? log.responsibleName, reason: reason?.data ?? 'Creación del registro', snapshot,
+    }
+    const operation: OutboxOperation | undefined = options.seeded ? undefined : {
+      operationId: crypto.randomUUID(), organizationId, entityType: 'operationLog', entityId: id,
+      operationType: current ? 'update' : 'create', payload: snapshot, baseVersion: log.version - 1,
+      targetVersion: log.version, createdAt: now, attempts: 0, status: 'pending', lastError: null,
+    }
+    if (options.actorId && operation) buildOperationRequest({ userId: options.actorId, organizationId }, operation, revision)
     await database.operationLogs.put(log)
     await database.measurements.where('logId').equals(id).delete()
     await database.measurements.bulkAdd(measurements)
-    await database.logRevisions.add({
-      id: crypto.randomUUID(), logId: id, version: log.version, changedAt: now, changedBy: log.responsibleName,
-      reason: reason?.data ?? 'Creación del registro', snapshot,
-    })
-    if (!options.seeded) {
-      await database.outbox.add({
-        operationId: crypto.randomUUID(), organizationId, entityType: 'operationLog', entityId: id,
-        operationType: current ? 'update' : 'create', payload: snapshot, baseVersion: log.version - 1,
-        targetVersion: log.version, createdAt: now, attempts: 0, status: 'pending', lastError: null,
-      })
-    }
+    await database.logRevisions.add(revision)
+    if (operation) await database.outbox.add(operation)
     if (options.draft) {
       const draft = await database.drafts.get(options.draft.id)
       if (draft?.writeId === options.draft.writeId) await database.drafts.delete(draft.id)
@@ -83,7 +87,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
   })
 }
 
-export async function activeParameters(plantId: string, database = db) {
+export async function activeParameters(plantId: string, database: XieDatabase) {
   const parameters = await database.plantParameters.where('plantId').equals(plantId).sortBy('displayOrder')
   return parameters.filter(parameter => parameter.active)
 }
@@ -103,7 +107,7 @@ export function editableParameters(active: Parameter[], previous: Measurement[])
   return [...historical, ...active.filter(parameter => !previous.some(item => item.parameterId === parameter.id))]
 }
 
-export function getRecord(id: string, database = db) {
+export function getRecord(id: string, database: XieDatabase) {
   return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox], async () => {
     const log = await database.operationLogs.get(id)
     if (!log) return null
@@ -114,12 +118,23 @@ export function getRecord(id: string, database = db) {
   })
 }
 
-export function logsForPlant(plantId: string, database = db) {
+export function logsForPlant(plantId: string, database: XieDatabase) {
   return database.operationLogs.where('[plantId+recordedAt]').between([plantId, ''], [plantId, '\uffff']).reverse().toArray()
 }
 
-export function pendingForOrganization(organizationId: string, database = db) {
+export function pendingForOrganization(organizationId: string, database: XieDatabase) {
   return database.outbox.where('[organizationId+status]').equals([organizationId, 'pending']).sortBy('createdAt')
+}
+
+export function preparePendingOperation(workspace: Workspace, operationId: string) {
+  const { database, scope } = workspace
+  return database.transaction('r', [database.outbox, database.logRevisions], async () => {
+    const operation = await database.outbox.get(operationId)
+    if (!operation) throw new Error('No existe una operación pendiente con esa identificación.')
+    const revision = await database.logRevisions.where('[logId+version]').equals([operation.entityId, operation.targetVersion]).first()
+    if (!revision) throw new Error('No se encontró la revisión inmutable de la operación.')
+    return buildOperationRequest(scope, operation, revision)
+  })
 }
 
 export function filterHistory(logs: Log[], from: string, to: string, search: string) {

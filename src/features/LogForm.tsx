@@ -3,20 +3,22 @@ import { Link, useNavigate, useParams } from 'react-router'
 import type { Parameter, Scope } from '../domain/models'
 import { localTime } from '../domain/time'
 import type { LogInput } from '../domain/validation'
-import { db, type Draft } from '../infrastructure/database'
+import type { Draft, XieDatabase } from '../infrastructure/database'
+import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { activeParameters, editableParameters, getRecord, parameterSignature, saveLog, scopeOf } from '../infrastructure/repository'
 import { demoOperator } from '../infrastructure/seed'
 
-async function prepare(scope: Scope, id: string | undefined) {
-  const record = id ? await getRecord(id) : null
+async function prepare(db: XieDatabase, scope: Scope, id: string | undefined, authenticated: boolean) {
+  const record = id ? await getRecord(id, db) : null
   if (id && !record) throw new Error('Registro no encontrado.')
   const log = record?.log
   const selection = log ? scopeOf(log) : scope
   const draftId = id ? 'correction:' + id : 'new:' + scope.plantId
   const [parameters, draft, organization, aqueduct, plant] = await Promise.all([
-    activeParameters(selection.plantId), db.drafts.get(draftId), db.organizations.get(selection.organizationId),
+    activeParameters(selection.plantId, db), db.drafts.get(draftId), db.organizations.get(selection.organizationId),
     db.aqueducts.get(selection.aqueductId), db.plants.get(selection.plantId),
   ])
+  if (plant?.available === false) throw new Error('Esta planta se conserva para consulta histórica.')
   const available = editableParameters(parameters, record?.measurements ?? [])
   const [date, time] = localTime(log ? new Date(log.recordedAt) : undefined).split('T')
   const readings: LogInput['readings'] = Object.fromEntries(record?.measurements.map(item => [
@@ -24,13 +26,14 @@ async function prepare(scope: Scope, id: string | undefined) {
   ]) ?? [])
   const initial: Draft = {
     id: draftId, expectedVersion: log?.version, reason: '', parameterSignature: parameterSignature(available),
-    input: { ...selection, date, time, responsibleName: log?.responsibleName ?? demoOperator,
+    input: { ...selection, date, time, responsibleName: log?.responsibleName ?? (authenticated ? '' : demoOperator),
       notes: log?.notes ?? '', maintenanceDescription: log?.maintenanceDescription ?? '', readings },
   }
   return { available, initial, draft, context: [organization?.name, aqueduct?.name, plant?.name].filter(Boolean).join(' / ') }
 }
 
 export function LogFormPage({ scope }: { scope: Scope }) {
+  const workspace = useWorkspace()
   const { id } = useParams()
   const { organizationId, aqueductId, plantId } = scope
   const pageKey = id ?? plantId
@@ -38,12 +41,12 @@ export function LogFormPage({ scope }: { scope: Scope }) {
   const [error, setError] = useState<{ key: string; message: string }>()
   useEffect(() => {
     let ignore = false
-    void prepare({ organizationId, aqueductId, plantId }, id).then(
+    void prepare(workspace.database, { organizationId, aqueductId, plantId }, id, Boolean(workspace.scope)).then(
       data => { if (!ignore) setLoaded({ key: pageKey, data }) },
       failure => { if (!ignore) setError({ key: pageKey, message: failure.message }) },
     )
     return () => { ignore = true }
-  }, [organizationId, aqueductId, plantId, id, pageKey])
+  }, [workspace, organizationId, aqueductId, plantId, id, pageKey])
   if (error?.key === pageKey) return <p role="alert">{error.message}</p>
   if (loaded?.key !== pageKey) return <p role="status">Preparando formulario…</p>
   return <LogForm key={pageKey} id={id} {...loaded.data} />
@@ -52,6 +55,13 @@ export function LogFormPage({ scope }: { scope: Scope }) {
 function LogForm({ id, initial, draft, available, context }: {
   id?: string; initial: Draft; draft?: Draft; available: Parameter[]; context: string
 }) {
+  const workspace = useWorkspace()
+  const path = useWorkspacePath()
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [form, setForm] = useState(draft ?? initial)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -78,8 +88,9 @@ function LogForm({ id, initial, draft, available, context }: {
     setDraftUnsafe(true)
     setDraftState('Guardando borrador…')
     queue.current = queue.current.then(async () => {
+      if (latest.current !== next) return
       try {
-        await db.drafts.put(next)
+        await workspace.commit(() => workspace.database.drafts.put(next))
         if (latest.current === next) {
           setDraftUnsafe(false)
           setDraftState('Borrador guardado en este dispositivo')
@@ -112,12 +123,13 @@ function LogForm({ id, initial, draft, available, context }: {
     try {
       await queue.current
       const current = latest.current
-      const log = await saveLog(db, current.input, {
+      const log = await workspace.commit(() => saveLog(workspace.database, current.input, {
         draft: current.writeId ? { id: current.id, writeId: current.writeId } : undefined,
         expectedParameterSignature: current.parameterSignature,
         correction: id ? { id, expectedVersion: current.expectedVersion!, reason: current.reason } : undefined,
-      })
-      navigate('/registro/' + log.id + suffix, { replace: true })
+        actorId: workspace.scope?.userId,
+      }))
+      if (mounted.current) navigate(path('/registro/' + log.id) + suffix, { replace: true })
     } catch (failure) {
       const issue = failure as Error
       setError(issue.name === 'QuotaExceededError' ?
@@ -130,7 +142,7 @@ function LogForm({ id, initial, draft, available, context }: {
   }
 
   return <>
-    <Link to={id ? '/registro/' + id + suffix : '/' + suffix}>Volver</Link>
+    <Link to={path(id ? '/registro/' + id : '/') + suffix}>Volver</Link>
     <h1>{id ? 'Corregir registro' : 'Nuevo registro'}</h1>
     <form noValidate onSubmit={save}>
       <fieldset className="card" disabled={saving || stale || changedConfiguration}>

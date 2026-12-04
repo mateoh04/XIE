@@ -1,0 +1,249 @@
+import Dexie, { type Table } from 'dexie'
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
+import { z } from 'zod'
+import type { Aqueduct, Organization, Parameter, Plant } from '../domain/models'
+import { XieDatabase } from './database'
+
+export interface VaultScope { userId: string; organizationId: string }
+export interface Catalog { organization: Organization; aqueducts: Aqueduct[]; plants: Plant[]; parameters: Parameter[]; verifiedAt: number }
+export interface Workspace {
+  database: XieDatabase
+  scope?: VaultScope
+  commit<T>(write: () => Promise<T>): Promise<T>
+}
+export interface VaultPolicy { verifiedAt: number; expiresAt: number; inactivityMinutes: number }
+type Rows = Record<string, unknown[]>
+interface Payload { schema: 1; policy: VaultPolicy; rows: Rows }
+
+interface Envelope extends VaultScope {
+  id: string
+  format: 1
+  revision: number
+  salt: Uint8Array<ArrayBuffer>
+  nonce: Uint8Array<ArrayBuffer>
+  ciphertext: ArrayBuffer
+  blocked?: boolean
+  blockedAt?: number
+}
+
+const iterations = 600_000
+export const defaultOfflineDays = 7
+export const defaultInactivityMinutes = 10
+const maxBytes = 12 * 1024 * 1024
+const encoder = new TextEncoder()
+const decoder = new TextDecoder('utf-8', { fatal: true })
+const validScope = z.object({ userId: z.uuid(), organizationId: z.uuid() })
+const offlineError = 'Se requiere verificar el acceso en línea.'
+const allowedTime = z.object({
+  verifiedAt: z.number().int().nonnegative(),
+  expiresAt: z.number().int().positive(),
+  inactivityMinutes: z.number().int().min(1).max(30),
+})
+
+export const scopeKey = (scope: VaultScope) => scope.userId + '/' + scope.organizationId
+
+class VaultDatabase extends Dexie {
+  vaults!: Table<Envelope, string>
+  constructor() {
+    super('xie-protected')
+    this.version(1).stores({ vaults: 'id' })
+  }
+}
+const vaultDatabase = new VaultDatabase()
+
+function validateEnvelope(row: Envelope, scope: VaultScope) {
+  if (row.id !== scopeKey(scope) || row.userId !== scope.userId || row.organizationId !== scope.organizationId ||
+      row.format !== 1 || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+      row.salt?.byteLength !== 16 || row.nonce?.byteLength !== 12 ||
+      !(row.ciphertext instanceof ArrayBuffer) || row.ciphertext.byteLength > maxBytes + 16) {
+    throw new Error('La bóveda tiene un formato incompatible o está dañada. Se conservó el archivo cifrado.')
+  }
+}
+
+function aad(row: Pick<Envelope, 'format' | 'id' | 'revision'>) {
+  return encoder.encode(JSON.stringify(['XIE', 'AES-GCM', 'PBKDF2-SHA-256', iterations, row.format, 1, row.id, row.revision]))
+}
+async function derive(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
+  if (!crypto.subtle) throw new Error('El acceso protegido requiere HTTPS o localhost y Web Crypto.')
+  if (passphrase.length > 256) throw new Error('La frase de acceso admite hasta 256 caracteres.')
+  const material = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, material,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+
+async function encrypt(row: Omit<Envelope, 'nonce' | 'ciphertext'>, payload: Payload, key: CryptoKey): Promise<Envelope> {
+  const bytes = encoder.encode(JSON.stringify(payload))
+  if (bytes.byteLength > maxBytes) throw new Error('La bóveda alcanzó su límite local. Se conservó el último estado guardado.')
+  const nonce = crypto.getRandomValues(new Uint8Array(12))
+  try {
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: aad(row) }, key, bytes)
+    return { ...row, nonce, ciphertext }
+  } finally { bytes.fill(0) }
+}
+
+async function decrypt(row: Envelope, key: CryptoKey, database: XieDatabase): Promise<Payload> {
+  let bytes: ArrayBuffer
+  try {
+    bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.nonce, additionalData: aad(row) }, key, row.ciphertext)
+  } catch {
+    throw new Error('La frase de acceso es incorrecta o el contenido cifrado está dañado.')
+  }
+  try {
+    const value = z.object({ schema: z.literal(1), policy: allowedTime, rows: z.record(z.string(), z.array(z.unknown())) })
+      .parse(JSON.parse(decoder.decode(bytes)))
+    if (Object.keys(value.rows).length !== database.tables.length ||
+        database.tables.some(table => !Array.isArray(value.rows[table.name]))) throw new Error('Tablas incompatibles')
+    return value
+  } catch {
+    throw new Error('La versión de los datos protegidos es incompatible o está dañada. Se conservó la bóveda.')
+  } finally { new Uint8Array(bytes).fill(0) }
+}
+
+function memoryDatabase() {
+  return new XieDatabase('xie-memory-' + crypto.randomUUID(), { indexedDB: new IDBFactory(), IDBKeyRange })
+}
+
+async function snapshot(database: XieDatabase, policy: VaultPolicy): Promise<Payload> {
+  const tableRows = await Promise.all(database.tables.map(async table => [table.name, await table.toArray()] as const))
+  return { schema: 1, policy, rows: Object.fromEntries(tableRows) }
+}
+
+async function writeCatalog(database: XieDatabase, catalog: Catalog, scope: VaultScope) {
+  if (catalog.organization.id !== scope.organizationId || catalog.organization.isDemo ||
+      catalog.aqueducts.some(item => item.organizationId !== scope.organizationId) ||
+      catalog.plants.some(item => !catalog.aqueducts.some(aqueduct => aqueduct.id === item.aqueductId)) ||
+      catalog.parameters.some(item => !catalog.plants.some(plant => plant.id === item.plantId))) {
+    throw new Error('El catálogo recibido no corresponde a este espacio.')
+  }
+  await database.organizations.put(catalog.organization)
+  // Retain names of existing plants for local historical records. Parameters follow the authorized download.
+  await database.aqueducts.bulkPut(catalog.aqueducts)
+  const available = new Set(catalog.plants.map(plant => plant.id))
+  await database.plants.toCollection().modify(plant => { plant.available = available.has(plant.id) })
+  await database.plants.bulkPut(catalog.plants)
+  await database.plantParameters.clear()
+  await database.plantParameters.bulkAdd(catalog.parameters)
+}
+
+function newPolicy(days: number, inactivityMinutes: number, verifiedAt: number): VaultPolicy {
+  return allowedTime.parse({
+    verifiedAt, expiresAt: verifiedAt + z.number().int().min(1).max(7).parse(days) * 86400000, inactivityMinutes,
+  })
+}
+
+export class ActiveVault implements Workspace {
+  private key?: CryptoKey
+  private readonly salt: Envelope['salt']
+  private revision: number
+  private readonly id: string
+
+  constructor(readonly database: XieDatabase, readonly scope: VaultScope, envelope: Envelope,
+    key: CryptoKey, public policy: VaultPolicy) {
+    this.key = key
+    this.salt = envelope.salt
+    this.revision = envelope.revision
+    this.id = envelope.id
+  }
+
+  close() {
+    this.key = undefined
+    this.database.close({ disableAutoOpen: true })
+  }
+
+  async commit<T>(write: () => Promise<T>, policy = this.policy, renewing = false): Promise<T> {
+    if (!this.key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+    try {
+      return await this.database.transaction('rw', this.database.tables, async () => {
+        const key = this.key
+        if (!key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+        const result = await write()
+        const payload = await snapshot(this.database, policy)
+        const expected = this.revision
+        await Dexie.waitFor(Dexie.ignoreTransaction(async () => {
+          const row = await encrypt({ ...this.scope, id: this.id, format: 1, revision: expected + 1, salt: this.salt }, payload, key)
+          await vaultDatabase.transaction('rw', vaultDatabase.vaults, async () => {
+            const current = await vaultDatabase.vaults.get(this.id)
+            if (!this.key || (!renewing && Date.now() >= this.policy.expiresAt)) throw new Error(offlineError)
+            if (!current || current.revision !== expected) {
+              throw new Error('Otra pestaña cambió la bóveda. Bloquea y vuelve a abrir este espacio.')
+            }
+            if (current.blocked && (!renewing || policy.verifiedAt <= (current.blockedAt ?? 0))) throw new Error(offlineError)
+            await vaultDatabase.vaults.put(row)
+          })
+        }))
+        this.revision = expected + 1
+        this.policy = policy
+        return result
+      })
+    } catch (error) {
+      if (error instanceof Error && error.name === 'QuotaExceededError') {
+        throw new Error('No hay espacio suficiente. Se conservó el último estado cifrado.')
+      }
+      throw error
+    }
+  }
+
+  renew(catalog: Catalog, days: number, minutes: number) {
+    return this.commit(() => writeCatalog(this.database, catalog, this.scope), newPolicy(days, minutes, catalog.verifiedAt), true)
+  }
+}
+
+export async function provision(scope: VaultScope, catalog: Catalog, passphrase: string, days: number, minutes: number) {
+  validScope.parse(scope)
+  if (passphrase.trim().length < 14) throw new Error('Usa una frase local de al menos 14 caracteres.')
+  const policy = newPolicy(days, minutes, catalog.verifiedAt)
+  const database = memoryDatabase()
+  try {
+    await database.transaction('rw', database.tables, () => writeCatalog(database, catalog, scope))
+    const salt = crypto.getRandomValues(new Uint8Array(16))
+    const key = await derive(passphrase, salt)
+    const row = await encrypt({ ...scope, id: scopeKey(scope), format: 1, revision: 1, salt }, await snapshot(database, policy), key)
+    try {
+      await vaultDatabase.vaults.add(row)
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ConstraintError') throw new Error('Este espacio ya existe. Desbloquéalo con su frase original.')
+      throw error
+    }
+    return new ActiveVault(database, scope, row, key, policy)
+  } catch (error) {
+    database.close({ disableAutoOpen: true })
+    throw error
+  }
+}
+
+export async function unlock(scope: VaultScope, passphrase: string, renewal?: { catalog: Catalog; days: number; minutes: number }) {
+  validScope.parse(scope)
+  const row = await vaultDatabase.vaults.get(scopeKey(scope))
+  if (!row) throw new Error('No existe un espacio protegido con esa identificación.')
+  validateEnvelope(row, scope)
+  if (row.blocked && !renewal) throw new Error(offlineError)
+  const database = memoryDatabase()
+  try {
+    const key = await derive(passphrase, row.salt)
+    const payload = await decrypt(row, key, database)
+    if (!renewal && (Date.now() >= payload.policy.expiresAt || Date.now() + 60000 < payload.policy.verifiedAt)) {
+      throw new Error(offlineError)
+    }
+    await database.transaction('rw', database.tables, () =>
+      Promise.all(database.tables.map(table => table.bulkAdd(payload.rows[table.name]))),
+    )
+    const latest = await vaultDatabase.vaults.get(row.id)
+    if (!latest || latest.revision !== row.revision || (latest.blocked && !renewal)) throw new Error(offlineError)
+    const active = new ActiveVault(database, scope, row, key, payload.policy)
+    if (renewal) await active.renew(renewal.catalog, renewal.days, renewal.minutes)
+    return active
+  } catch (error) {
+    database.close({ disableAutoOpen: true })
+    throw error
+  }
+}
+
+export async function localVaults(userId?: string) {
+  const rows = await vaultDatabase.vaults.toArray()
+  return rows.filter(row => !userId || row.userId === userId).map(({ id, userId: user, organizationId, blocked }) =>
+    ({ id, userId: user, organizationId, blocked }))
+}
+
+export async function blockVault(scope: VaultScope) {
+  await vaultDatabase.vaults.update(scopeKey(scope), { blocked: true, blockedAt: Date.now() })
+}

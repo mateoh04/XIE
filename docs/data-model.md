@@ -1,5 +1,7 @@
 # Modelo de datos local
 
+La demostración conserva `xie`. Los espacios autenticados almacenan una fila AES-GCM por usuario y organización en `xie-protected`, con contador de revisión del sobre y esquema explícito. Sus tablas de operación existen en memoria mientras la bóveda está abierta. Las revisiones autenticadas atribuyen el cambio al UUID del usuario del espacio. [Persistencia protegida](local-workspace.md)
+
 El transporte remoto usa un contrato separado de IndexedDB. PostgreSQL identifica registros, mediciones y revisiones por organización y UUID, y almacena los acuses en `applied_operations`. [Modelo de transporte](sync-protocol.md)
 
 Dexie administra el esquema versionado de IndexedDB. La versión 1 tiene las siguientes tablas.

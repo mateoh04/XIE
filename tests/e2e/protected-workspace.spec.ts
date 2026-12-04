@@ -1,0 +1,140 @@
+import { test, expect, type Page } from '@playwright/test'
+
+test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+const phrase = () => 'Frase ficticia ' + crypto.randomUUID()
+async function login(page: Page, suffix: string) {
+  const email = process.env['XIE_TEST_EMAIL_' + suffix]
+  const password = process.env['XIE_TEST_PASSWORD_' + suffix]
+  if (!email || !password) throw new Error('Faltan las cuentas ficticias provisionadas.')
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(password)
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await expect(page.getByText(process.env['XIE_TEST_ORGANIZATION_' + suffix]!, { exact: true })).toBeVisible()
+}
+
+async function save(page: Page, name: string, reading: string) {
+  await page.getByRole('link', { name: 'Nuevo registro' }).click()
+  await page.getByLabel('Responsable').fill(name)
+  await page.getByLabel('Caudal (L/s)').fill(reading)
+  await page.getByRole('button', { name: 'Guardar registro' }).click()
+  await expect(page.getByText('Guardado en este dispositivo', { exact: true })).toBeVisible()
+  return page.url()
+}
+
+async function openVault(page: Page, passphrase: string) {
+  await page.getByLabel('Frase de acceso local').fill(passphrase)
+  await page.getByRole('button', { name: 'Desbloquear espacio' }).click()
+}
+
+test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', async ({ page, context }) => {
+  test.skip(process.env.XIE_AUTH_E2E !== '1', 'Requiere Supabase local provisionado')
+  test.setTimeout(90_000)
+  const passphrase = phrase()
+  const secondPassphrase = phrase()
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await save(page, 'Operador ficticio de la demostración', '2')
+  await page.getByRole('link', { name: 'Acceso de organizaciones' }).click()
+  await login(page, 'A')
+  await page.getByRole('button', { name: 'Habilitar acceso sin conexión' }).click()
+  await page.getByLabel('Frase de acceso local').fill(passphrase)
+  await page.getByLabel('Confirmar frase local').fill(passphrase)
+  await page.getByRole('button', { name: 'Crear espacio protegido' }).click()
+  await expect(page.getByRole('heading', { name: 'Bitácora PTAP' })).toBeVisible()
+  const first = await save(page, 'Operador ficticio protegido A', '0')
+  await page.getByRole('link', { name: 'Volver al historial' }).click()
+  await expect(page.getByRole('link', { name: /Operador ficticio protegido A/ })).toBeVisible()
+
+  const storage = await page.evaluate(async () => {
+    const databases = (await indexedDB.databases()).map(database => database.name)
+    const encrypted = await new Promise<boolean>((resolve, reject) => {
+      const request = indexedDB.open('xie-protected')
+      request.onerror = reject
+      request.onsuccess = () => {
+        const db = request.result
+        const read = db.transaction('vaults').objectStore('vaults').getAll()
+        read.onerror = reject
+        read.onsuccess = () => {
+          const row = read.result[0]
+          resolve(read.result.length === 1 && row.ciphertext instanceof ArrayBuffer &&
+            !JSON.stringify(row).includes('Operador ficticio protegido A') &&
+            !new TextDecoder().decode(row.ciphertext).includes('Operador ficticio protegido A'))
+          db.close()
+        }
+      }
+    })
+    return { encrypted, plaintextDatabase: databases.some(name => name?.startsWith('xie-memory')) }
+  })
+  expect(storage).toEqual({ encrypted: true, plaintextDatabase: false })
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+  await expect(page.getByText('Operador ficticio protegido A')).toHaveCount(0)
+  await openVault(page, phrase())
+  await expect(page.getByRole('alert')).toContainText('frase de acceso es incorrecta')
+  await openVault(page, passphrase)
+  await expect(page.getByText('Acceso local sin conexión', { exact: true })).toBeVisible()
+  await save(page, 'Operador ficticio sin red', '1,25')
+  // A full navigation (including browser history) starts locked.
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await page.getByRole('link', { name: /Operador ficticio protegido A/ }).click()
+  await page.getByRole('link', { name: 'Corregir registro' }).click()
+  await page.getByLabel('Caudal (L/s)').fill('3,75')
+  await page.getByLabel('Motivo de la corrección').fill('Corrección ficticia sin red')
+  await page.getByRole('button', { name: 'Guardar corrección' }).click()
+  await expect(page.getByText('3,75 L/s').filter({ visible: true })).toBeVisible()
+  await page.getByText('Versión 1 · Creación del registro').click()
+  await expect(page.getByText('0 L/s')).toBeVisible()
+  await page.getByRole('link', { name: 'Ajustes' }).click()
+  await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Bloquear espacio' }).click()
+  await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+  await page.goto(first)
+  await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+  await openVault(page, passphrase)
+  await expect(page.getByRole('heading', { name: 'Bitácora PTAP' })).toBeVisible()
+  await page.getByRole('button', { name: 'Bloquear espacio' }).click()
+  await context.setOffline(false)
+  await login(page, 'B')
+  await expect(page.getByRole('button', { name: 'Desbloquear espacio' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Habilitar acceso sin conexión' }).click()
+  await page.getByLabel('Frase de acceso local').fill(secondPassphrase)
+  await page.getByLabel('Confirmar frase local').fill(secondPassphrase)
+  await page.getByRole('button', { name: 'Crear espacio protegido' }).click()
+  await expect(page.getByText('Esta planta aún no tiene registros.')).toBeVisible()
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await expect(page.getByText('Operador ficticio protegido A')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await login(page, 'A')
+  await openVault(page, passphrase)
+  await expect(page.getByRole('heading', { name: 'Bitácora PTAP' })).toBeVisible()
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Operador ficticio protegido A/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Operador ficticio sin red/ })).toBeVisible()
+
+  const membershipFixture = process.env.XIE_TEST_MEMBERSHIP_FIXTURE
+  if (!membershipFixture) throw new Error('Falta el verificador local de revocación.')
+  await context.setOffline(true)
+  expect((await fetch(membershipFixture + '/revoke', { method: 'POST' })).status).toBe(204)
+  try {
+    await context.setOffline(false)
+    await expect(page.getByRole('alert')).toContainText('Se requiere verificar el acceso en línea')
+    await expect(page.getByText('Operador ficticio protegido A')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+    const ownerId = process.env.XIE_TEST_USER_A!
+    const organizationId = process.env.XIE_TEST_ORG_A!
+    await page.getByLabel('Espacio guardado').selectOption(ownerId + '/' + organizationId)
+    await expect(page.getByRole('button', { name: 'Desbloquear espacio' })).toBeDisabled()
+  } finally {
+    expect((await fetch(membershipFixture + '/restore', { method: 'POST' })).status).toBe(204)
+  }
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Operador ficticio de la demostración/ })).toBeVisible()
+  await expect(page.getByText('Operador ficticio protegido A')).toHaveCount(0)
+})
