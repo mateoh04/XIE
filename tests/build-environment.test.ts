@@ -12,6 +12,7 @@ const root = process.cwd()
 const publicUrl = 'https://xie-demo-build-fixture.example.invalid'
 const publicKey = 'sb_publishable_xie_build_fixture'
 const metadata = 'xie_vercel_metadata_fixture_no_bundle'
+const observability = 'xie_observability_fixture_no_bundle'
 const privateKey = 'sb_secret_xie_build_fixture'
 const serviceJwt = 'fixture.' + Buffer.from('{"role":"service_role"}').toString('base64url') + '.signature'
 const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('VITE_')))
@@ -58,6 +59,7 @@ test.each([
   { name: 'configuración pública y metadatos Vercel', configured: true, variables: {
     VITE_SUPABASE_URL: publicUrl, VITE_SUPABASE_PUBLISHABLE_KEY: publicKey,
     VITE_VERCEL_ENV: 'production', VITE_VERCEL_URL: metadata, VITE_VERCEL_GIT_COMMIT_MESSAGE: metadata,
+    VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG: JSON.stringify({ fixture: observability }),
     SUPABASE_SERVICE_ROLE_KEY: privateKey, DATABASE_PASSWORD: 'xie_database_password_fixture',
   } },
 ])('genera dist seguro para $name', async ({ variables, configured }) => {
@@ -69,7 +71,8 @@ test.each([
     expect(text).toContain('xieBuildEnvProbe')
     expect(text.includes(publicUrl)).toBe(configured)
     expect(text.includes(publicKey)).toBe(configured)
-    for (const forbidden of [metadata, 'VITE_VERCEL_ENV', 'VITE_VERCEL_URL', privateKey, serviceJwt, 'xie_database_password_fixture']) {
+    for (const forbidden of [metadata, observability, 'VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG',
+      'VITE_VERCEL_ENV', 'VITE_VERCEL_URL', privateKey, serviceJwt, 'xie_database_password_fixture']) {
       expect(text.includes(forbidden)).toBe(false)
     }
     const worker = await readFile(join(outDir, 'sw.js'), 'utf8')
@@ -85,6 +88,7 @@ test.each([
   ['VITE_SUPABASE_URL_PRIVATE', 'xie_prefixed_url_fixture'],
   ['VITE_SUPABASE_PUBLISHABLE_KEY_EXTRA', 'xie_prefixed_key_fixture'],
   ['VITE_VERCEL_ENV_EXTRA', 'xie_prefixed_metadata_fixture'],
+  ['VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG_EXTRA', 'xie_prefixed_observability_fixture'],
   ['VITE_VERCEL_URL', privateKey],
   ['VITE_SUPABASE_URL', 'https://fixture-user:fixture-password@example.invalid'],
 ])('rechaza %s cuando no cumple la política de compilación %#', async (name, value) => {

@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { loadEnv } from 'vite'
 import { publicSupabaseConfig } from './src/infrastructure/public-config'
 
-// Documented Vercel framework metadata. These names are tolerated at build time only.
+// Vercel framework metadata and the build-only observability setting observed in Preview.
 const vercelMetadata = new Set([
   'VITE_VERCEL_ENV', 'VITE_VERCEL_TARGET_ENV', 'VITE_VERCEL_URL', 'VITE_VERCEL_BRANCH_URL',
   'VITE_VERCEL_PROJECT_PRODUCTION_URL', 'VITE_VERCEL_DEPLOYMENT_ID', 'VITE_VERCEL_PROJECT_ID',
@@ -12,6 +12,7 @@ const vercelMetadata = new Set([
   'VITE_VERCEL_GIT_REPO_ID', 'VITE_VERCEL_GIT_COMMIT_REF', 'VITE_VERCEL_GIT_COMMIT_SHA',
   'VITE_VERCEL_GIT_COMMIT_MESSAGE', 'VITE_VERCEL_GIT_COMMIT_AUTHOR_LOGIN',
   'VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME', 'VITE_VERCEL_GIT_PREVIOUS_SHA', 'VITE_VERCEL_GIT_PULL_REQUEST_ID',
+  'VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG',
 ])
 const urlName = 'VITE_SUPABASE_URL'
 const keyName = 'VITE_SUPABASE_PUBLISHABLE_KEY'

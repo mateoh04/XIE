@@ -107,18 +107,19 @@ El script usa el host directo que corresponde a la referencia o el usuario del p
 
 ### Diagnóstico del build en Vercel
 
-El entorno de compilación puede contener los metadatos de framework que documenta Vercel, como `VITE_VERCEL_ENV` y `VITE_VERCEL_URL`. La configuración acepta los nombres documentados como entradas del build y deja fuera del bundle sus valores. Rechaza otros nombres `VITE_`, incluso sufijos de variables permitidas, y bloquea claves `sb_secret_` y JWT `service_role`. Un diagnóstico muestra solo el nombre si tiene un formato seguro. Evita volcar el entorno para investigar. [Metadatos de framework de Vercel](https://vercel.com/docs/environment-variables/framework-environment-variables)
+El entorno de compilación puede contener los metadatos de framework que documenta Vercel, como `VITE_VERCEL_ENV` y `VITE_VERCEL_URL`. El log de Preview también confirmó la presencia de `VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG`. Vite admite esos nombres exactos durante la compilación y descarta sus valores del bundle. XIE no usa esa configuración ni habilita observabilidad. El build rechaza otros nombres `VITE_`, incluso sufijos de variables permitidas, y bloquea claves `sb_secret_` y JWT `service_role`. Un diagnóstico muestra solo el nombre si tiene un formato seguro. Evita `--debug`, `DEBUG=vite:env` y cualquier volcado del entorno al investigar. [Metadatos de framework de Vercel](https://vercel.com/docs/environment-variables/framework-environment-variables)
 
 Para reproducir con metadatos ficticios en PowerShell, ejecuta:
 
 ```powershell
 $env:VITE_VERCEL_ENV = 'production'
 $env:VITE_VERCEL_URL = 'xie-fixture.example.invalid'
+$env:VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG = '{"fixture":"descartar-del-bundle"}'
 try { npm.cmd run build } finally {
-    Remove-Item Env:VITE_VERCEL_ENV, Env:VITE_VERCEL_URL
+    Remove-Item Env:VITE_VERCEL_ENV, Env:VITE_VERCEL_URL, Env:VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG
 }
 ```
 
-Si el build rechaza una variable, revisa ese nombre en **Settings → Environment Variables → Production**, incluidas variables compartidas por el equipo. Si señala una variable de Supabase, comprueba en el panel correspondiente que la URL sea el origen HTTPS de la API y que la clave sea del tipo **Publishable**. Si señala otro nombre, identifica su origen y elimina la configuración sobrante del frontend. Para un metadato nuevo de la plataforma, verifica su documentación y mantén su valor fuera del navegador.
+Si el build rechaza una variable, revisa ese nombre en **Settings → Environment Variables** en el entorno del despliegue fallido, incluidas variables compartidas por el equipo. Si señala una variable de Supabase, comprueba en el panel correspondiente que la URL sea el origen HTTPS de la API y que la clave sea del tipo **Publishable**. Si señala otro nombre, identifica su origen y elimina la configuración sobrante del frontend. Para un metadato nuevo de la plataforma, verifica su origen y mantén su valor fuera del navegador. Si Vercel advierte que `engines.node` prevalece sobre el panel, comprueba que el build usa 24.x y alinea **Settings → Build and Deployment → Node.js Version** con esa versión.
 
 Después de aprobar y fusionar TASK-DEMO.2, abre **Deployments** y selecciona el nuevo despliegue **Production** generado desde `main`. Verifica que el SHA incluya la corrección. Si debes reintentar, usa **Redeploy** sobre esa entrada, con **Use existing Build Cache** desmarcado para la primera comprobación. Un redeploy del commit fallido conserva su código anterior. Confirma el estado **Ready**, revisa el log de `npm run build` y verifica la URL HTTPS estable, `/acceso`, `/sw.js` y la lista móvil. La verificación alojada termina con ese build real. [Gestión de despliegues](https://vercel.com/docs/deployments/managing-deployments)
