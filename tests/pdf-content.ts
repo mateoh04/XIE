@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib'
 
 // jsPDF emits page content in FlateDecode streams with a direct byte length.
-export function pdfContent(bytes: Buffer): string {
+export function pdfPageStreams(bytes: Buffer): string[] {
   const structure = bytes.toString('latin1')
   const contents: string[] = []
   for (const match of structure.matchAll(/<<([^<>]*)>>\s*stream\r?\n/g)) {
@@ -12,5 +12,6 @@ export function pdfContent(bytes: Buffer): string {
     const offset = match.index + match[0].length
     contents.push(inflateSync(bytes.subarray(offset, offset + Number(length))).toString('latin1'))
   }
-  return contents.join('\n')
+  return contents
 }
+export const pdfContent = (bytes: Buffer) => pdfPageStreams(bytes).join('\n')

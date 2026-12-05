@@ -10,7 +10,8 @@ import { readOperationReport } from '../src/infrastructure/report-repository'
 import { provision } from '../src/infrastructure/vault'
 import { saveLog } from '../src/infrastructure/repository'
 import { pendingByVersion, preserveReview } from '../src/infrastructure/sync-reconciliation'
-import { pdfContent } from './pdf-content'
+import { pdfContent, pdfPageStreams } from './pdf-content'
+import { reportNumber } from '../src/features/reports/export-details'
 
 const period = { from: '2026-12-01', to: '2026-12-31' }
 const measurement = { parameterCode: 'flow', parameterLabel: 'Caudal histórico', parameterVersion: 1, unit: 'L/s', value: 0 }
@@ -126,7 +127,7 @@ test('genera PDF legible y multipágina con referencias y encabezados', () => {
   const records = Array.from({ length: 100 }, (_, index) => ({
     ...example, id: 'Identificador-de-prueba-' + index, notes: 'Observación ficticia '.repeat(index === 0 ? 1000 : 2),
   }))
-  const bytes = Buffer.from(exportPdf(exampleReport(records)))
+  const bytes = Buffer.from(exportPdf(exampleReport(records), 'detailed'))
   const pdf = bytes.toString('latin1')
   const content = pdfContent(bytes)
   expect(pdf).toMatch(/^%PDF-1\.[0-9]/)
@@ -135,15 +136,20 @@ test('genera PDF legible y multipágina con referencias y encabezados', () => {
   expect(content.match(/Informe interno de operaci.n PTAP/g)?.length).toBeGreaterThan(3)
   expect(content).toContain('Identificador-de-prueba-99')
   expect(content).toContain('Caudal hist')
+  const recordPages = pdfPageStreams(bytes).filter(page => page.includes('Registros operativos'))
+  expect(recordPages.length).toBeGreaterThan(1)
+  expect(recordPages.every(page => page.includes('Identificador-de-prueba-'))).toBe(true)
   expect(pdf).not.toContain('/JavaScript')
 })
 
-test('Excel contiene las cuatro hojas, números, relaciones y texto literal', async () => {
-  const buffer = await exportExcel(exampleReport())
+test('Excel contiene cinco hojas, números, ausencias, columnas históricas y texto literal', async () => {
+  const buffer = await exportExcel(exampleReport([example, { ...example, id: 'segundo', readings: [
+    { ...measurement, unit: 'm³/h', parameterVersion: 2, value: 6 },
+  ] }]))
   expect(new Uint8Array(buffer).slice(0, 4)).toEqual(new Uint8Array([80, 75, 3, 4]))
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer)
-  expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(['Resumen', 'Registros', 'Mediciones', 'Estadísticas'])
+  expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(['Resumen', 'Registros', 'Mediciones', 'Estadísticas', 'Bitácora consolidada'])
   const records = workbook.getWorksheet('Registros')!
   expect(records.getCell('A2').value).toBe(example.id)
   expect(records.getCell('B2').value).toBe('2026-12-01T00:30:12.345-05:00')
@@ -156,6 +162,34 @@ test('Excel contiene las cuatro hojas, números, relaciones y texto literal', as
   expect(readings.getCell('A2').value).toBe(example.id)
   expect(readings.getCell('E2').value).toBe(0)
   expect(readings.getCell('E2').type).toBe(ExcelJS.ValueType.Number)
+  const consolidated = workbook.getWorksheet('Bitácora consolidada')!
+  expect(consolidated.getCell('D1').value).toMatch(/L\/s.*v1/)
+  expect(consolidated.getCell('E1').value).toMatch(/m³\/h.*v2/)
+  expect(consolidated.getCell('D2').value).toBe(0)
+  expect(consolidated.getCell('E2').value).toBeNull()
+  expect(consolidated.getCell('D3').value).toBeNull()
+  expect(consolidated.getCell('E3').value).toBe(6)
+})
+
+test('resume nueve operaciones con cobertura, gráfica, ceros y menos páginas', () => {
+  const records = Array.from({ length: 9 }, (_, index) => ({
+    ...example, id: 'registro-ficticio-' + index, responsibleName: 'Gestor ficticio',
+    readings: [{ ...measurement, value: index }],
+  }))
+  const report = { ...exampleReport(records), demo: false, provisional: true }
+  const summary = Buffer.from(exportPdf(report))
+  const detailed = Buffer.from(exportPdf(report, 'detailed'))
+  const pages = (bytes: Buffer) => bytes.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0
+  const content = pdfContent(summary)
+  expect(content).toContain('PROVISIONAL')
+  expect(content).toContain('Cobertura efectiva')
+  expect(content).toContain('Orden de operaci')
+  expect(content).not.toContain(records[0].id)
+  expect(pdfContent(detailed)).toContain(records[0].id)
+  expect(pages(summary)).toBeLessThan(pages(detailed))
+  expect(reportNumber(7.1666666666)).toBe('7,17')
+  expect(reportNumber(0.0001)).not.toBe('0')
+  if (process.env.XIE_REPORT_BENCHMARK === '1') console.info({ summarizedPages: pages(summary), detailedPages: pages(detailed) })
 })
 
 test.each([40, 300])('genera archivos para %i registros con cinco lecturas por registro', async count => {

@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
-import { reportStatus, reportTitle, type OperationReport } from '../../domain/operation-report'
-import { literalText, reportSummary, reportTimestamp } from './export-details'
+import { consolidatedReadings, reportStatus, reportTitle, type OperationReport } from '../../domain/operation-report'
+import { literalText, readingHeading, reportSummary, reportTimestamp } from './export-details'
 
 export async function exportExcel(report: OperationReport): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook()
@@ -36,5 +36,17 @@ export async function exportExcel(report: OperationReport): Promise<ArrayBuffer>
     ['Punto de muestreo', 26], ['Lecturas', 12], ['Mínimo', 16], ['Máximo', 16], ['Promedio', 16]],
   report.statistics.map(group => [group.parameterCode, group.parameterLabel, group.unit, group.parameterVersion,
     group.productName ?? '', group.samplingPoint ?? '', group.count, group.minimum, group.maximum, group.average]))
+  const { columns, rows } = consolidatedReadings(report.records)
+  addSheet('Bitácora consolidada', [
+    ['Identificador', 40], ['Fecha Bogotá', 33], ['Responsable', 28],
+    ...columns.map((column): [string, number] => [readingHeading(column), 28]),
+    ['Mantenimiento', 42], ['Observaciones', 42], ['Versión', 12], ['Estado', 29],
+  ], report.records.map((record, index) => {
+    const row: (string | number)[] = [record.id, reportTimestamp(record.recordedAt), record.responsibleName]
+    for (const [column, value] of rows[index]) row[3 + column] = value
+    row[3 + columns.length] = record.maintenanceDescription
+    row.push(record.notes, record.version, reportStatus[record.status])
+    return row
+  }))
   return new Uint8Array(await workbook.xlsx.writeBuffer()).buffer
 }

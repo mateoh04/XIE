@@ -196,9 +196,9 @@ export default function Account() {
   const entries = catalog?.user === user ? catalog?.entries ?? [] : []
   const selected = entries.find(item => item.organization.id === chosen) ?? entries[0]
   const rows = directory.filter(row => !user || row.userId === user)
-  const available = user
+  const available = user && online
     ? rows.find(row => row.organizationId === selected?.organization.id)
-    : rows.find(row => row.id === offlineChoice) ?? rows[0]
+    : rows.find(row => row.id === offlineChoice) ?? rows.find(row => row.organizationId === selected?.organization.id) ?? rows[0]
 
   async function enter(event: FormEvent<HTMLFormElement>, create: boolean) {
     event.preventDefault()
@@ -209,7 +209,7 @@ export default function Account() {
       setError('Las frases de acceso deben coincidir.')
       return
     }
-    const target: VaultScope | undefined = user && selected
+    const target: VaultScope | undefined = user && online && selected
       ? { userId: user, organizationId: selected.organization.id } : available
     if (!target || (user && target.userId !== user) || (create && (!user || !online))) return
     setBusy(true)
@@ -268,11 +268,41 @@ export default function Account() {
     </div>} />} /></Routes>
   </WorkspaceContext.Provider>
 
+  const prioritizeLocal = Boolean(available && (!online || !user))
+  const localAccess = ready && (available || (user && enable)) && <form className="card" onSubmit={event => void enter(event, !available)}>
+      {!online && available && <h2>Continuar sin conexión</h2>}
+      {available && !online ? <h3>Espacio de trabajo bloqueado</h3>
+        : <h2>{available ? 'Espacio de trabajo bloqueado' : 'Proteger el acceso local'}</h2>}
+      {available && <p>Una bóveda autorizada y vigente se abre con la frase local. Para sincronizar o renovar el permiso, inicia sesión en línea.</p>}
+      {(!user || !online) && <label>Espacio guardado
+        <select value={available?.id} onChange={event => setOfflineChoice(event.target.value)}>
+          {rows.map(row => <option value={row.id} key={row.id}>Cuenta {row.userId.slice(-8)} · organización {row.organizationId.slice(-8)}</option>)}
+        </select>
+      </label>}
+      {available?.blocked && <p>{offlineRequired}</p>}
+      <fieldset disabled={busy || Boolean(available?.blocked && (!user || !online))}>
+        <legend>Frase local</legend>
+        <label>Frase de acceso local<input name="passphrase" type="password" minLength={14} maxLength={256} required autoComplete={available ? 'current-password' : 'new-password'} /></label>
+        {!available && <label>Confirmar frase local<input name="confirmPassphrase" type="password" minLength={14} maxLength={256} required autoComplete="new-password" /></label>}
+        <p>Usa al menos 14 caracteres y una frase distinta de tu contraseña de Supabase. Si la olvidas, los datos pendientes podrían ser irrecuperables. Habilita el acceso solo en un dispositivo de confianza.</p>
+        {online && user && <>
+          {available && <label><input name="renew" value="yes" type="checkbox" defaultChecked /> Renovar permiso y descargar catálogo</label>}
+          <div className="fields">
+            <label>Días de acceso local<input name="days" type="number" min={1} max={7} defaultValue={defaultOfflineDays} required /></label>
+            <label>Minutos de inactividad antes del bloqueo<input name="minutes" type="number" min={1} max={30} defaultValue={defaultInactivityMinutes} required /></label>
+          </div>
+        </>}
+        <button>{busy ? 'Preparando espacio…' : available ? 'Desbloquear espacio' : 'Crear espacio protegido'}</button>
+      </fieldset>
+    </form>
+
   return <main>
     <Link to="/">Volver a la demostración</Link>
     <h1>Acceso de organizaciones</h1>
     <p><OfflineText />.</p>
     {error && <p role="alert" className="error">{error}</p>}
+    {prioritizeLocal && localAccess}
+    {ready && !online && <p>El inicio de sesión remoto requiere conexión.</p>}
     {!ready ? <p role="status">Preparando acceso…</p> : user ? <section className="card">
       <div className="section-header"><h2>Mis organizaciones</h2><button disabled={busy} onClick={() => void signOut()}>Cerrar sesión</button></div>
       {catalog?.user === user ? entries.length === 0 ? <p>Tu cuenta todavía no tiene una organización asignada.</p> :
@@ -297,28 +327,6 @@ export default function Account() {
         <button>{busy ? 'Ingresando…' : 'Iniciar sesión'}</button>
       </fieldset>
     </form> : <p className="card" role="status">El acceso de organizaciones requiere configurar Supabase con una clave pública.</p>}
-    {ready && (available || (user && enable)) && <form className="card" onSubmit={event => void enter(event, !available)}>
-      <h2>{available ? 'Espacio de trabajo bloqueado' : 'Proteger el acceso local'}</h2>
-      {!user && <label>Espacio guardado
-        <select value={available?.id} onChange={event => setOfflineChoice(event.target.value)}>
-          {rows.map(row => <option value={row.id} key={row.id}>Cuenta {row.userId.slice(-8)} · organización {row.organizationId.slice(-8)}</option>)}
-        </select>
-      </label>}
-      {available?.blocked && <p>{offlineRequired}</p>}
-      <fieldset disabled={busy || Boolean(available?.blocked && (!user || !online))}>
-        <legend>Frase local</legend>
-        <label>Frase de acceso local<input name="passphrase" type="password" minLength={14} maxLength={256} required autoComplete={available ? 'current-password' : 'new-password'} /></label>
-        {!available && <label>Confirmar frase local<input name="confirmPassphrase" type="password" minLength={14} maxLength={256} required autoComplete="new-password" /></label>}
-        <p>Usa al menos 14 caracteres y una frase distinta de tu contraseña de Supabase. Si la olvidas, los datos pendientes podrían ser irrecuperables. Habilita el acceso solo en un dispositivo de confianza.</p>
-        {online && user && <>
-          {available && <label><input name="renew" value="yes" type="checkbox" defaultChecked /> Renovar permiso y descargar catálogo</label>}
-          <div className="fields">
-            <label>Días de acceso local<input name="days" type="number" min={1} max={7} defaultValue={defaultOfflineDays} required /></label>
-            <label>Minutos de inactividad antes del bloqueo<input name="minutes" type="number" min={1} max={30} defaultValue={defaultInactivityMinutes} required /></label>
-          </div>
-        </>}
-        <button>{busy ? 'Preparando espacio…' : available ? 'Desbloquear espacio' : 'Crear espacio protegido'}</button>
-      </fieldset>
-    </form>}
+    {!prioritizeLocal && localAccess}
   </main>
 }
