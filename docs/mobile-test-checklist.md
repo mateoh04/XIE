@@ -1,5 +1,7 @@
 # Pruebas de la demostración en teléfonos
 
+El [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md) registra la instalación en iPhone, el trabajo sin conexión, la sincronización al reconectar y la resolución por reaplicación local comunicados por el responsable. Quedan por comprobar en campo Android físico, las estrategias de conservar el servidor e introducir una corrección manual, y la estabilidad y capacidad prolongadas. Los pasos de esta lista sirven para reproducir esas pruebas o ampliar la cobertura.
+
 Usa la URL HTTPS estable y dos cuentas de El Frailejón en dispositivos distintos. Reserva la cuenta de Los Arrayanes para aislamiento. Anota modelo, versión del sistema, navegador, SHA, dominio y resultado de cada prueba. Usa mediciones, responsables y observaciones ficticios.
 
 ## Instalación

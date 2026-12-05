@@ -50,6 +50,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 ## Entornos de demostración
 
+La [demostración alojada de XIE](https://xie-demo-nine.vercel.app) está disponible con datos ficticios. El [informe de validación inicial](docs/validation/initial-hosted-demo-2026-12-05.md) reúne las pruebas manuales comunicadas el 5 de diciembre de 2026, la evidencia de CI y las comprobaciones pendientes. Consulta el [registro de incidencias](docs/known-issues.md) y la [hoja de ruta](docs/roadmap.md) para el estado del proyecto.
+
 **Modo demostración** usa el catálogo ficticio incluido y guarda sus registros en IndexedDB. Funciona sin configurar Supabase. Sus datos y pendientes son locales.
 
 **Acceso de organizaciones** usa cuentas ficticias provisionadas por un administrador y un catálogo autorizado por Supabase. La bóveda cifrada permite consultar y editar sin conexión. Con sesión autorizada y la bóveda abierta, XIE sincroniza las operaciones y retira pendientes tras guardar un acuse. Un gestor puede comparar conflictos sin conexión y resolverlos en línea conservando la versión del servidor, reaplicando la intención local o introduciendo una corrección manual. Las intenciones sustituidas quedan archivadas en la bóveda. [Espacio local](docs/local-workspace.md) · [Sincronización](docs/sync-engine.md)
