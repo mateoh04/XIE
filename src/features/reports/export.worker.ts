@@ -1,9 +1,9 @@
-import type { OperationReport } from '../../domain/operation-report'
+import type { OperationReport, PdfMode } from '../../domain/operation-report'
 
-self.onmessage = async (event: MessageEvent<{ report: OperationReport; format: 'pdf' | 'xlsx' }>) => {
+self.onmessage = async (event: MessageEvent<{ report: OperationReport; format: 'pdf' | 'xlsx'; mode: PdfMode }>) => {
   try {
-    const { report, format } = event.data
-    const bytes = format === 'pdf' ? (await import('./export-pdf')).exportPdf(report)
+    const { report, format, mode } = event.data
+    const bytes = format === 'pdf' ? (await import('./export-pdf')).exportPdf(report, mode)
       : await (await import('./export-excel')).exportExcel(report)
     self.postMessage(bytes, { transfer: [bytes] })
   } catch {

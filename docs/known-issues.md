@@ -9,6 +9,16 @@ Observaciones de la [validación inicial del 5 de diciembre de 2026](validation/
 - **Resultado esperado** La comparación distingue un cambio real de instante de una diferencia de representación.
 - **Aceptación** Reproducir el caso con datos ficticios, documentar la causa con evidencia y verificar mediante una regresión que un cambio aislado de caudal no marque fecha y hora y que un cambio real de instante sí aparezca.
 
+## BUG-002 — Continuidad de acceso tras abrir un PDF en iOS
+
+- **Prioridad** Alta para investigación.
+- **Observación** La PWA instalada en iPhone mostró Acceso de organizaciones al regresar del visor PDF, con y sin red. El responsable recuperó la bóveda con su frase local. Los registros se conservaron.
+- **Diagnóstico** `pagehide` cierra deliberadamente la bóveda. Un contexto nuevo también pierde la sesión Supabase, que vive en memoria. Una prueba sintética verifica el cierre y la recuperación tras `pagehide`. Falta observar si iOS emitió ese evento o descartó el contexto al usar el visor. La URL blob y el atributo `download` son factores por comprobar en el dispositivo.
+- **Resultado esperado** Preparar el archivo dentro de XIE y entregar la descarga o compartir mediante un gesto explícito. Si el sistema cierra el contexto, poder recuperar una bóveda vigente con la frase local.
+- **Aceptación** Repetir en la PWA instalada en iPhone, en línea y sin red, y documentar el retorno para descarga y compartir. Mantener este problema abierto hasta la prueba física.
+
+La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota en memoria. Persistir tokens ampliaría la exposición a robo y revocación. Conservar una bóveda abierta después de `pagehide` ampliaría la ventana de acceso si revive una página. Ambas alternativas requerirían revisión de seguridad y autorización separadas.
+
 ## UX-001 — Encabezado móvil demasiado alto
 
 - **Prioridad propuesta** Media.
@@ -37,10 +47,17 @@ Observaciones de la [validación inicial del 5 de diciembre de 2026](validation/
 - **Resultado esperado** La casilla queda alineada con su etiqueta y conserva un área táctil suficiente.
 - **Aceptación** Verificar en Safari y en la PWA instalada que la etiqueta activa el control, el foco y estado son perceptibles, y el ajuste evita recortes.
 
+## UX-005 — Prioridad del acceso local
+
+- **Prioridad** Alta para la recuperación.
+- **Observación** La pantalla presentaba primero el inicio remoto incluso cuando había una bóveda local y el navegador estaba sin conexión.
+- **Resultado esperado** El gestor encuentra primero **Continuar sin conexión** y distingue el desbloqueo local del inicio de sesión para sincronizar.
+- **Aceptación** Abrir sin red una bóveda vigente, comprobar que un espacio revocado sigue bloqueado y verificar el orden y los mensajes en iPhone. La regresión automatizada cubre la recuperación local y mantiene pendiente la verificación física.
+
 ## TECH-001 — Advertencias de dependencias
 
 - **Prioridad propuesta** Media.
-- **Observación** Los logs de despliegue mostraron avisos de obsolescencia de npm para `glob` y ESLint, un aviso de política para el script de instalación de `esbuild`, y cuatro vulnerabilidades moderadas en ese momento.
+- **Observación** Los logs de despliegue reportaron cuatro avisos moderados en la demo inicial. Durante TASK-004, `npm audit --omit=dev` reportó diez moderados, incluidos avisos en las cadenas de ExcelJS y del build PWA. Son recuentos históricos. También hubo avisos de obsolescencia y de política de instalación.
 - **Resultado esperado** Las advertencias y vulnerabilidades tienen un diagnóstico de alcance y una decisión documentada.
 - **Aceptación** Revisar un reporte de auditoría vigente, identificar dependencias directas y transitivas, documentar impacto y comprobar la regresión si se autoriza una actualización. La corrección forzada queda excluida.
 

@@ -26,6 +26,8 @@ Usa la URL HTTPS estable y dos cuentas de El Frailejón en dispositivos distinto
 
 ## Informes de operación PTAP
 
+La [validación física inicial de TASK-004](reporting.md#validación-física-inicial-de-task-004) cubrió Windows e iPhone. Para TASK-004.1, en la PWA instalada abre ambos PDF y el Excel de cinco hojas. Prueba **Descargar archivo** y, si aparece, **Compartir archivo**, en línea y sin red. Al volver, anota si XIE sigue abierto o pide desbloquear. Si aparece **Continuar sin conexión**, abre la bóveda vigente con la frase local y verifica la conservación de pendientes. Repite con un archivo preparado que aún no has entregado y bloquea el espacio. Comprueba que ya no se puede descargar. Estas comprobaciones físicas están pendientes. [BUG-002](known-issues.md#bug-002--continuidad-de-acceso-tras-abrir-un-pdf-en-ios)
+
 Pendiente en Safari iOS y Chrome Android sobre dispositivos físicos. Prueba tanto el modo demostración como un espacio autenticado con datos ficticios.
 
 - Completa la preparación offline en línea. Activa modo avión antes de abrir **Informes** por primera vez. Selecciona un periodo con registros y abre los PDF y Excel descargados. Recarga sin red y repite. En iOS verifica el destino de los archivos en el flujo de Safari o de la app instalada.

@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pdfContent } from '../pdf-content'
+import { downloadPreparedReport } from '../report-download'
 
 async function demoCounts(page: Page) {
   return page.evaluate(async () => {
@@ -25,6 +26,7 @@ async function demoCounts(page: Page) {
 }
 
 test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async ({ page, context }, testInfo) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }))
   await page.goto('/')
   await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
   const counts = await demoCounts(page)
@@ -33,27 +35,41 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
   await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Últimos 7 días', exact: true }).click()
   const pdfButton = page.getByRole('button', { name: 'Exportar PDF', exact: true })
-  const excelButton = page.getByRole('button', { name: 'Exportar Excel', exact: true })
   await expect(pdfButton).toBeEnabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async name =>
     (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname)))).flat())
   for (const name of ['export.worker', 'export-pdf', 'export-excel']) expect(cached.some(url => url.includes(name))).toBe(true)
-  const pdf = await Promise.all([page.waitForEvent('download'), pdfButton.click()]).then(([download]) => download)
+  const pdf = await downloadPreparedReport(page, 'Exportar PDF')
   expect(pdf.suggestedFilename()).toMatch(/_DEMO\.pdf$/)
-  const pdfPath = testInfo.outputPath('XIE_informe_demo.pdf')
+  const pdfPath = testInfo.outputPath('XIE_informe_resumido.pdf')
   await pdf.saveAs(pdfPath)
   const pdfBytes = await readFile(pdfPath)
   expect(pdfBytes.toString('latin1')).toMatch(/^%PDF-[\s\S]*%%EOF/)
   expect(pdfContent(pdfBytes)).toContain('Caudal')
 
-  const excel = await Promise.all([page.waitForEvent('download'), excelButton.click()]).then(([download]) => download)
+  expect(pdfContent(pdfBytes)).toContain('Informe resumido')
+  await expect(page.getByRole('button', { name: 'Compartir archivo', exact: true })).toHaveCount(0)
+  await page.getByLabel('Modalidad de PDF', { exact: true }).selectOption('detailed')
+  const detailed = await downloadPreparedReport(page, 'Exportar PDF')
+  await detailed.saveAs(testInfo.outputPath('XIE_informe_detallado.pdf'))
+  expect(pdfContent(await readFile((await detailed.path())!))).toContain('Informe detallado')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true })
+    Object.defineProperty(navigator, 'share', { value: async ({ files }: ShareData) => {
+      if (files?.[0]?.type === 'application/pdf') document.body.dataset.sharedFromGesture = String(navigator.userActivation.isActive)
+    }, configurable: true })
+  })
+  await pdfButton.click()
+  await page.getByRole('button', { name: 'Compartir archivo', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-shared-from-gesture', 'true')
+  const excel = await downloadPreparedReport(page, 'Exportar Excel')
   expect(excel.suggestedFilename()).toMatch(/_DEMO\.xlsx$/)
   const excelPath = testInfo.outputPath('XIE_informe_demo.xlsx')
   await excel.saveAs(excelPath)
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.readFile(excelPath)
-  expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(['Resumen', 'Registros', 'Mediciones', 'Estadísticas'])
+  expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(['Resumen', 'Registros', 'Mediciones', 'Estadísticas', 'Bitácora consolidada'])
   expect(workbook.getWorksheet('Mediciones')!.getCell('E2').type).toBe(ExcelJS.ValueType.Number)
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: testInfo.outputPath('XIE_informes_offline.png'), fullPage: true })
@@ -61,7 +77,7 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Últimos 7 días', exact: true }).click()
-  const second = await Promise.all([page.waitForEvent('download'), excelButton.click()]).then(([download]) => download)
+  const second = await downloadPreparedReport(page, 'Exportar Excel')
   const reopened = new ExcelJS.Workbook()
   await reopened.xlsx.readFile((await second.path())!)
   expect(reopened.getWorksheet('Registros')!.rowCount).toBe(workbook.getWorksheet('Registros')!.rowCount)

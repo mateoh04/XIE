@@ -48,6 +48,36 @@ export type ReportRecord = Pick<Log, 'id' | 'recordedAt' | 'responsibleName' | '
 export interface ReportStatistic extends Omit<ReportReading, 'value'> {
   count: number; minimum: number; maximum: number; average: number
 }
+export type PdfMode = 'summary' | 'detailed'
+
+export function readingGroup(reading: Omit<ReportReading, 'value'>) {
+  const { parameterCode, parameterLabel, parameterVersion, unit, productName, samplingPoint } = reading
+  return JSON.stringify([parameterCode, parameterLabel, parameterVersion, unit, productName ?? '', samplingPoint ?? ''])
+}
+
+export function consolidatedReadings(records: ReportRecord[]) {
+  const columns: { reading: ReportReading; occurrence: number }[] = []
+  const indexes = new Map<string, number>()
+  const rows = records.map(record => {
+    const seen = new Map<string, number>()
+    const values = new Map<number, number>()
+    for (const reading of record.readings) {
+      const group = readingGroup(reading)
+      const occurrence = (seen.get(group) ?? 0) + 1
+      seen.set(group, occurrence)
+      const key = group + ':' + occurrence
+      let index = indexes.get(key)
+      if (index === undefined) {
+        index = columns.length
+        indexes.set(key, index)
+        columns.push({ reading, occurrence })
+      }
+      values.set(index, reading.value)
+    }
+    return values
+  })
+  return { columns, rows }
+}
 export interface OperationReport {
   organization: string; aqueduct: string; plant: string; period: ReportPeriod; generatedAt: string
   demo: boolean; provisional: boolean; includePending: boolean
@@ -59,7 +89,7 @@ export function reportStatistics(records: ReportRecord[]): ReportStatistic[] {
   const groups = new Map<string, { metadata: Omit<ReportReading, 'value'>; values: number[] }>()
   for (const record of records) for (const reading of record.readings) {
     const { parameterCode, parameterLabel, parameterVersion, unit, productName, samplingPoint, value } = reading
-    const key = JSON.stringify([parameterCode, parameterLabel, parameterVersion, unit, productName ?? '', samplingPoint ?? ''])
+    const key = readingGroup(reading)
     const group = groups.get(key)
     if (group) group.values.push(value)
     else groups.set(key, { metadata: { parameterCode, parameterLabel, parameterVersion, unit, productName, samplingPoint }, values: [value] })
@@ -73,7 +103,8 @@ export function reportStatistics(records: ReportRecord[]): ReportStatistic[] {
   })
 }
 
-export function reportFilename(report: OperationReport, extension: 'pdf' | 'xlsx') {
+export function reportFilename(report: OperationReport, extension: 'pdf' | 'xlsx', mode?: PdfMode) {
   const mark = report.demo ? '_DEMO' : report.provisional ? '_PROVISIONAL' : ''
-  return 'XIE_Informe_PTAP_' + report.period.from + '_a_' + report.period.to + mark + '.' + extension
+  const kind = mode ? (mode === 'summary' ? '_RESUMIDO' : '_DETALLADO') : ''
+  return 'XIE_Informe_PTAP_' + report.period.from + '_a_' + report.period.to + kind + mark + '.' + extension
 }
