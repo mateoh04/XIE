@@ -36,6 +36,7 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 - Correcciones con motivo obligatorio, versiones consultables y detección de ediciones desactualizadas.
 - Cola persistente de operaciones pendientes por organización.
 - Aplicación instalable con navegación sin conexión y actualizaciones confirmadas.
+- Informes internos por PTAP y periodo, con vista previa y exportación offline a PDF y Excel. [Informes](docs/reporting.md)
 
 ## Verificación manual sin conexión
 
