@@ -26,7 +26,7 @@ export function parseDecimal(raw: string) {
 
 export function validateLog(input: LogInput) {
   const result = logSchema.safeParse(input)
-  if (!result.success) throw new Error(result.error.issues[0].message)
+  if (!result.success) throw new Error(result.error.issues[0].message, { cause: result.error })
   return { ...result.data, recordedAt: operationalTime(result.data.date, result.data.time) }
 }
 

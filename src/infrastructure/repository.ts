@@ -6,9 +6,9 @@ import { buildOperationRequest } from '../domain/build-operation'
 import type { Workspace } from './vault'
 import { StorageFault } from './storage-diagnostics'
 
-function validate<T>(read: () => T): T {
+function validate<T>(code: 'FORM_LOG_VALIDATION' | 'FORM_READING_VALIDATION' | 'FORM_TRANSPORT_VALIDATION', read: () => T): T {
   try { return read() } catch (error) {
-    throw new StorageFault('FORM_VALIDATION', error instanceof Error ? error.message : 'Revisa los valores del formulario.', error)
+    throw new StorageFault(code, error instanceof Error ? error.message : 'Revisa los valores del formulario.', error)
   }
 }
 
@@ -22,10 +22,10 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
   if (typeof input.responsibleName === 'string' && !input.responsibleName.trim()) {
     throw new StorageFault('FORM_REQUIRED_RESPONSIBLE', 'Completa el campo Responsable.')
   }
-  const data = validate(() => validateLog(input))
+  const data = validate('FORM_LOG_VALIDATION', () => validateLog(input))
   const { correction } = options
   const reason = correction ? correctionReason.safeParse(correction.reason) : undefined
-  if (reason && !reason.success) throw new StorageFault('FORM_VALIDATION', 'Escribe el motivo de la corrección.')
+  if (reason && !reason.success) throw new StorageFault('FORM_CORRECTION_REASON', 'Escribe el motivo de la corrección.', reason.error)
   return database.transaction('rw', [
     database.organizations, database.aqueducts, database.plants, database.plantParameters,
     database.operationLogs, database.measurements, database.logRevisions, database.outbox, database.drafts,
@@ -65,7 +65,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     const measurements: Measurement[] = []
     for (const parameter of parameters) {
       const reading = data.readings[parameter.id]
-      const value = validate(() => validateReading(parameter, reading))
+      const value = validate('FORM_READING_VALIDATION', () => validateReading(parameter, reading))
       if (value === undefined) continue
       const before = previous.find(item => item.parameterId === parameter.id)
       measurements.push({
@@ -87,7 +87,8 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       operationType: current ? 'update' : 'create', payload: snapshot, baseVersion: log.version - 1,
       targetVersion: log.version, createdAt: now, attempts: 0, status: 'pending', lastError: null,
     }
-    if (options.actorId && operation) validate(() => buildOperationRequest({ userId: options.actorId!, organizationId }, operation, revision))
+    const actorId = options.actorId
+    if (actorId && operation) validate('FORM_TRANSPORT_VALIDATION', () => buildOperationRequest({ userId: actorId, organizationId }, operation, revision))
     await database.operationLogs.put(log)
     await database.measurements.where('logId').equals(id).delete()
     await database.measurements.bulkAdd(measurements)

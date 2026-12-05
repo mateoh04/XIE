@@ -33,6 +33,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/offline.spec.ts
+      - run: npx playwright test --config playwright.storage.config.ts
 
   supabase:
     name: Supabase integration

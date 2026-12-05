@@ -8,8 +8,8 @@ async function collectStorageDiagnostics(page: Page) {
     const events: Record<string, unknown>[] = []
     Object.defineProperty(window, 'xieStorageDiagnostics', { value: events })
     window.addEventListener('xie:storage-diagnostic', event => {
-      const { kind, stage, name, code, cause, ticket, queued, persisted } = (event as CustomEvent).detail
-      events.push({ kind, stage, name, code, cause, ticket, queued, persisted })
+      const { kind, stage, name, code, cause, ticket, queued, persisted, issues } = (event as CustomEvent).detail
+      events.push({ kind, stage, name, code, cause, ticket, queued, persisted, issues })
       if (events.length > 32) events.shift()
     })
   })
