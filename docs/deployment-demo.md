@@ -97,10 +97,28 @@ El script usa el host directo que corresponde a la referencia o el usuario del p
 
 1. Tras autorizar el despliegue, en Vercel elige **Add New → Project**. Vincula GitHub y concede a la integración acceso al repositorio privado `mateoh04/XIE`. Comprueba que tu cuenta puede importarlo en el plan gratuito antes de confirmar. Usa rama de producción `main`, directorio raíz del repositorio y framework **Vite**. [Importar con Git](https://vercel.com/docs/git)
 2. Revisa Node.js **24.x**, instalación `npm ci`, compilación `npm run build` y salida `dist`. `package.json` fija Node 24 y `vercel.json` fija los comandos además de las rutas SPA. [Versiones de Node en Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
-3. En **Environment Variables** del entorno **Production**, agrega únicamente `VITE_SUPABASE_URL` con el origen HTTPS de la API del proyecto dedicado y `VITE_SUPABASE_PUBLISHABLE_KEY` con su clave **Publishable**. El prefijo `VITE_` hace visibles las variables en el navegador. Conserva cualquier clave secreta, contraseña y token en el proveedor o gestor de contraseñas.
+3. En **Environment Variables** del entorno **Production**, agrega únicamente `VITE_SUPABASE_URL` con el origen HTTPS de la API del proyecto dedicado y `VITE_SUPABASE_PUBLISHABLE_KEY` con su clave **Publishable**. XIE desactiva la exposición automática por prefijo y define solo esos dos nombres exactos con valores validados. Conserva cualquier clave secreta, contraseña y token en el proveedor o gestor de contraseñas. [Configuración de Vite](https://vite.dev/config/shared-options#envprefix)
 4. Confirma **Deploy** desde `main`, anota el dominio HTTPS estable asignado y completa **Site URL** en Supabase. Verifica `/acceso`, `/historial`, `/sw.js`, `/manifest.webmanifest` y un ícono desde ese dominio. El HTML y el service worker se revalidan. Los recursos versionados de `/assets/` se cachean como inmutables. Un dominio de preview y el dominio estable tienen almacenamiento separado. [Rutas de Vite en Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 5. Ejecuta la [lista de pruebas en Android y iOS](mobile-test-checklist.md). Registra el dominio, SHA, fechas y resultados de la prueba sin incluir contraseñas ni frases locales.
 
 ## Comprobaciones locales
 
 `npm.cmd run build` y `npm.cmd run preview` permiten comprobar los artefactos en localhost. TypeScript, ESLint, Vitest y Playwright se ejecutan desde CI junto con la integración Supabase efímera. La prueba local del build no representa una validación de TLS, autenticación alojada, permisos administrados ni cache del CDN.
+
+### Diagnóstico del build en Vercel
+
+El entorno de compilación puede contener los metadatos de framework que documenta Vercel, como `VITE_VERCEL_ENV` y `VITE_VERCEL_URL`. La configuración acepta los nombres documentados como entradas del build y deja fuera del bundle sus valores. Rechaza otros nombres `VITE_`, incluso sufijos de variables permitidas, y bloquea claves `sb_secret_` y JWT `service_role`. Un diagnóstico muestra solo el nombre si tiene un formato seguro. Evita volcar el entorno para investigar. [Metadatos de framework de Vercel](https://vercel.com/docs/environment-variables/framework-environment-variables)
+
+Para reproducir con metadatos ficticios en PowerShell, ejecuta:
+
+```powershell
+$env:VITE_VERCEL_ENV = 'production'
+$env:VITE_VERCEL_URL = 'xie-fixture.example.invalid'
+try { npm.cmd run build } finally {
+    Remove-Item Env:VITE_VERCEL_ENV, Env:VITE_VERCEL_URL
+}
+```
+
+Si el build rechaza una variable, revisa ese nombre en **Settings → Environment Variables → Production**, incluidas variables compartidas por el equipo. Si señala una variable de Supabase, comprueba en el panel correspondiente que la URL sea el origen HTTPS de la API y que la clave sea del tipo **Publishable**. Si señala otro nombre, identifica su origen y elimina la configuración sobrante del frontend. Para un metadato nuevo de la plataforma, verifica su documentación y mantén su valor fuera del navegador.
+
+Después de aprobar y fusionar TASK-DEMO.2, abre **Deployments** y selecciona el nuevo despliegue **Production** generado desde `main`. Verifica que el SHA incluya la corrección. Si debes reintentar, usa **Redeploy** sobre esa entrada, con **Use existing Build Cache** desmarcado para la primera comprobación. Un redeploy del commit fallido conserva su código anterior. Confirma el estado **Ready**, revisa el log de `npm run build` y verifica la URL HTTPS estable, `/acceso`, `/sw.js` y la lista móvil. La verificación alojada termina con ese build real. [Gestión de despliegues](https://vercel.com/docs/deployments/managing-deployments)
