@@ -7,6 +7,7 @@ import { activeParameters, dashboardCounts, filterHistory, getRecord, logsForPla
 import { parseDecimal, validateLog, type LogInput } from '../src/domain/validation'
 import { RecordValues } from '../src/features/RecordPage'
 import type { Parameter } from '../src/domain/models'
+import { classifyStorageError } from '../src/infrastructure/storage-diagnostics'
 
 let db: XieDatabase
 let input: LogInput
@@ -29,6 +30,33 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); await db.delete() })
 
 describe('validación operativa', () => {
+  it('distingue validación general, lecturas y transporte sin exponer valores ni claves dinámicas', async () => {
+    const capture = async (operation: Promise<unknown>) => {
+      const error = await operation.catch(classifyStorageError)
+      return error
+    }
+    const privateKey = randomUUID()
+    const privateValue = 'texto que no debe aparecer'
+    const general = await capture(saveLog(db, {
+      ...input, date: privateValue, time: '', readings: { [privateKey]: { value: 17 as unknown as string } },
+    }))
+    expect(general).toEqual({
+      name: 'StorageFault', code: 'FORM_LOG_VALIDATION', cause: 'Error', issues: [
+        { path: ['date'], code: 'invalid_format' }, { path: ['time'], code: 'invalid_format' },
+        { path: ['readings', '*', 'value'], code: 'invalid_type' },
+      ],
+    })
+    await db.plantParameters.update(flow.id, { required: true })
+    expect(await capture(saveLog(db, { ...input, readings: {} }))).toEqual({
+      name: 'StorageFault', code: 'FORM_READING_VALIDATION', cause: 'Error',
+    })
+    expect(await capture(saveLog(db, { ...input, responsibleName: privateValue.repeat(20) }, { actorId: randomUUID() })))
+      .toEqual({ name: 'StorageFault', code: 'FORM_TRANSPORT_VALIDATION', cause: 'Error', issues: [
+        { path: ['record', 'responsibleName'], code: 'too_big' },
+      ] })
+    expect(await db.outbox.count()).toBe(0)
+  })
+
   it('acepta coma decimal, cero y omisión sin confundirlos', () => {
     expect(parseDecimal(' 1,275 ')).toBe(1.275)
     expect(parseDecimal('0')).toBe(0)

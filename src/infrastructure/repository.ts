@@ -4,6 +4,13 @@ import { localTime } from '../domain/time'
 import type { XieDatabase } from './database'
 import { buildOperationRequest } from '../domain/build-operation'
 import type { Workspace } from './vault'
+import { StorageFault } from './storage-diagnostics'
+
+function validate<T>(code: 'FORM_LOG_VALIDATION' | 'FORM_READING_VALIDATION' | 'FORM_TRANSPORT_VALIDATION', read: () => T): T {
+  try { return read() } catch (error) {
+    throw new StorageFault(code, error instanceof Error ? error.message : 'Revisa los valores del formulario.', error)
+  }
+}
 
 export async function saveLog(database: XieDatabase, input: LogInput, options: {
   correction?: { id: string; expectedVersion: number; reason: string }
@@ -12,27 +19,34 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
   expectedParameterSignature?: string
   actorId?: string
 } = {}) {
-  const data = validateLog(input)
+  if (typeof input.responsibleName === 'string' && !input.responsibleName.trim()) {
+    throw new StorageFault('FORM_REQUIRED_RESPONSIBLE', 'Completa el campo Responsable.')
+  }
+  const data = validate('FORM_LOG_VALIDATION', () => validateLog(input))
   const { correction } = options
   const reason = correction ? correctionReason.safeParse(correction.reason) : undefined
-  if (reason && !reason.success) throw new Error('Escribe el motivo de la corrección.')
+  if (reason && !reason.success) throw new StorageFault('FORM_CORRECTION_REASON', 'Escribe el motivo de la corrección.', reason.error)
   return database.transaction('rw', [
     database.organizations, database.aqueducts, database.plants, database.plantParameters,
     database.operationLogs, database.measurements, database.logRevisions, database.outbox, database.drafts,
+    ...(database.protectedSchema ? [database.syncConflicts] : []),
   ], async () => {
     const { organizationId, aqueductId, plantId } = data
     const [org, aqueduct, plant] = await Promise.all([
       database.organizations.get(organizationId), database.aqueducts.get(aqueductId), database.plants.get(plantId),
     ])
     if (!org || aqueduct?.organizationId !== org.id || plant?.aqueductId !== aqueductId || plant.available === false) {
-      throw new Error('La organización, el acueducto y la planta no corresponden.')
+      throw new StorageFault('CATALOG_MISMATCH', 'La organización, el acueducto y la planta no corresponden.')
     }
     const current = correction ? await database.operationLogs.get(correction.id) : undefined
+    if (current && database.protectedSchema && await database.syncConflicts.get(current.id)) {
+      throw new StorageFault('CONFLICT_REVIEW', 'Este registro requiere revisión antes de continuar con las correcciones.')
+    }
     if (correction && (!current || current.version !== correction.expectedVersion)) {
-      throw new Error('El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
+      throw new StorageFault('FORM_STALE_REVISION', 'El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
     }
     if (current && (current.plantId !== plantId || current.aqueductId !== aqueductId || current.organizationId !== organizationId)) {
-      throw new Error('Una corrección no puede trasladar el registro a otra planta.')
+      throw new StorageFault('CATALOG_MISMATCH', 'Una corrección no puede trasladar el registro a otra planta.')
     }
     const id = current?.id ?? crypto.randomUUID()
     const now = new Date().toISOString()
@@ -46,12 +60,12 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     const parameters = editableParameters(active, previous)
     if (options.expectedParameterSignature !== undefined &&
         options.expectedParameterSignature !== parameterSignature(parameters)) {
-      throw new Error('La configuración de la planta cambió. Abre el formulario de nuevo.')
+      throw new StorageFault('CATALOG_MISMATCH', 'La configuración de la planta cambió. Abre el formulario de nuevo.')
     }
     const measurements: Measurement[] = []
     for (const parameter of parameters) {
       const reading = data.readings[parameter.id]
-      const value = validateReading(parameter, reading)
+      const value = validate('FORM_READING_VALIDATION', () => validateReading(parameter, reading))
       if (value === undefined) continue
       const before = previous.find(item => item.parameterId === parameter.id)
       measurements.push({
@@ -61,7 +75,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       })
     }
     if (Object.keys(data.readings).some(key => !parameters.some(parameter => parameter.id === key))) {
-      throw new Error('La configuración de la planta cambió. Abre el formulario de nuevo.')
+      throw new StorageFault('CATALOG_MISMATCH', 'La configuración de la planta cambió. Abre el formulario de nuevo.')
     }
     const snapshot: Aggregate = { log, measurements }
     const revision = {
@@ -73,7 +87,8 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       operationType: current ? 'update' : 'create', payload: snapshot, baseVersion: log.version - 1,
       targetVersion: log.version, createdAt: now, attempts: 0, status: 'pending', lastError: null,
     }
-    if (options.actorId && operation) buildOperationRequest({ userId: options.actorId, organizationId }, operation, revision)
+    const actorId = options.actorId
+    if (actorId && operation) validate('FORM_TRANSPORT_VALIDATION', () => buildOperationRequest({ userId: actorId, organizationId }, operation, revision))
     await database.operationLogs.put(log)
     await database.measurements.where('logId').equals(id).delete()
     await database.measurements.bulkAdd(measurements)
@@ -108,13 +123,23 @@ export function editableParameters(active: Parameter[], previous: Measurement[])
 }
 
 export function getRecord(id: string, database: XieDatabase) {
-  return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox], async () => {
+  const protectedTables = database.protectedSchema ? [database.syncHistory, database.syncRecords, database.syncConflicts] : []
+  return database.transaction('r', [database.operationLogs, database.measurements, database.logRevisions, database.outbox, ...protectedTables], async () => {
     const log = await database.operationLogs.get(id)
     if (!log) return null
     const measurements = await database.measurements.where('logId').equals(id).toArray()
     const revisions = await database.logRevisions.where('logId').equals(id).sortBy('version')
     const pending = await database.outbox.where('entityId').equals(id).count()
-    return { log, measurements, revisions: revisions.reverse(), pending }
+    const [authoritative, state, review] = database.protectedSchema ? await Promise.all([
+      database.syncHistory.where('entityId').equals(id).toArray(), database.syncRecords.get(id), database.syncConflicts.get(id),
+    ]) : [[], undefined, undefined]
+    const history = [...revisions.filter(local => !authoritative.some(remote => remote.id === local.id)), ...authoritative]
+      .sort((a, b) => b.version - a.version || a.id.localeCompare(b.id))
+    return {
+      log, measurements, revisions: history, pending, review,
+      synchronized: !pending && !review && (state?.confirmedVersion ?? 0) >= log.version,
+      legacyHistoryIncomplete: Boolean(state?.remote && authoritative.length < state.remote.log.version),
+    }
   })
 }
 

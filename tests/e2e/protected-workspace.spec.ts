@@ -32,6 +32,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   test.setTimeout(90_000)
   const passphrase = phrase()
   const secondPassphrase = phrase()
+  // This regression exercises retained local operations during a transport outage.
+  await context.route('**/rest/v1/rpc/apply_operation_log', route => route.abort())
   await page.goto('/')
   await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
   await save(page, 'Operador ficticio de la demostración', '2')

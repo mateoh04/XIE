@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Aqueduct, Log, Measurement, Organization, OutboxOperation, Parameter, Plant, Revision } from '../domain/models'
 import type { LogInput } from '../domain/validation'
+import type { ReviewRecord, RetryState, ServerRevision, StoredAcknowledgement, SyncRecord } from './sync-state'
 
 export interface Draft {
   id: string; input: LogInput; reason: string; expectedVersion?: number; parameterSignature: string; writeId?: string
@@ -16,8 +17,13 @@ export class XieDatabase extends Dexie {
   outbox!: Table<OutboxOperation, string>
   metadata!: Table<{ key: string; value: string }, string>
   drafts!: Table<Draft, string>
+  syncRecords!: Table<SyncRecord, string>
+  syncHistory!: Table<ServerRevision, string>
+  syncReceipts!: Table<StoredAcknowledgement, string>
+  syncRetries!: Table<RetryState, string>
+  syncConflicts!: Table<ReviewRecord, string>
 
-  constructor(name = 'xie', options?: ConstructorParameters<typeof Dexie>[1]) {
+  constructor(name = 'xie', options?: ConstructorParameters<typeof Dexie>[1], readonly protectedSchema = false) {
     super(name, options)
     this.version(1).stores({
       organizations: 'id', aqueducts: 'id, organizationId', plants: 'id, aqueductId',
@@ -27,6 +33,10 @@ export class XieDatabase extends Dexie {
       logRevisions: 'id, logId, &[logId+version]',
       outbox: 'operationId, entityId, [organizationId+status], &[entityId+targetVersion]',
       metadata: 'key', drafts: 'id',
+    })
+    if (protectedSchema) this.version(2).stores({
+      syncRecords: 'entityId', syncHistory: 'id,entityId', syncReceipts: 'operationId,entityId',
+      syncRetries: 'operationId,entityId', syncConflicts: 'entityId',
     })
   }
 }

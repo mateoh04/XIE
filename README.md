@@ -50,9 +50,9 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 ## Límites
 
-TASK-003.2 habilita la [bitácora autenticada sin conexión](docs/local-workspace.md) mediante una bóveda cifrada por usuario y organización. Sus registros e informes de revisión quedan pendientes en el dispositivo.
+TASK-003.2 habilita la [bitácora autenticada sin conexión](docs/local-workspace.md) mediante una bóveda cifrada por usuario y organización. Los registros se conservan en el dispositivo y los pendientes se retiran al confirmar un acuse del servidor.
 
-TASK-003.1 incorpora el [RPC transaccional PTAP](docs/sync-protocol.md). La interfaz de organizaciones sigue en consulta. La edición autenticada sin conexión y la reconciliación permanecen pendientes.
+TASK-003.1 incorpora el [RPC transaccional PTAP](docs/sync-protocol.md). La bitácora autenticada puede editar sin conexión. La resolución interactiva de conflictos queda pendiente.
 
 La pestaña **Actions** y los **Checks** del PR muestran la regresión de la PWA y las pruebas con un stack Supabase local efímero. El aprovisionamiento de cuentas ficticias y los comandos de reproducción están en la [guía del backend](docs/backend.md).
 
@@ -63,3 +63,5 @@ La primera visita y la preparación del service worker requieren conexión. En u
 Registro interno de XIE. No constituye una certificación de la calidad del agua.
 
 Consulta [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [operación sin conexión y sincronización](docs/offline-sync.md) y [fuentes públicas](docs/sources.md).
+
+TASK-003.3 habilita la [sincronización bidireccional en primer plano](docs/sync-engine.md) para espacios autenticados abiertos.

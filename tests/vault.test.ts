@@ -5,6 +5,9 @@ import { expect, test, vi } from 'vitest'
 import { blockVault, localVaults, provision, scopeKey, unlock, type Catalog, type VaultScope } from '../src/infrastructure/vault'
 import { preparePendingOperation, saveLog } from '../src/infrastructure/repository'
 import type { LogInput } from '../src/domain/validation'
+import { parsePage, parsePush } from '../src/domain/change-protocol'
+import { cursorKey, pendingByVersion, preserveReview, reconcilePage, storeAcknowledgement } from '../src/infrastructure/sync-reconciliation'
+import { retryDelay } from '../src/infrastructure/sync-coordinator'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
 function fixture(userId: string = crypto.randomUUID()) {
@@ -28,6 +31,68 @@ function fixture(userId: string = crypto.randomUUID()) {
   }
   return { scope, catalog, input, parameterId }
 }
+
+test('una configuración incompatible preserva todas las correcciones dependientes y permite otro registro', async () => {
+  const { scope, catalog, input } = fixture()
+  const workspace = await provision(scope, catalog, passphrase, 7, 10)
+  const db = workspace.database
+  const first = await workspace.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  const independent = await workspace.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  for (const expectedVersion of [1, 2]) {
+    await workspace.commit(() => saveLog(db, { ...input, notes: 'Cambio ' + expectedVersion }, {
+      actorId: scope.userId, correction: { id: first.id, expectedVersion, reason: 'Verificación ficticia' },
+    }))
+  }
+  const pending = await pendingByVersion(db, first.id)
+  expect(pending.map(operation => operation.targetVersion)).toEqual([1, 2, 3])
+  await workspace.commit(() => preserveReview(db, pending, 'configuration_conflict', undefined, 'unverified_parameter_version'))
+  const review = await db.syncConflicts.get(first.id)
+  expect(review?.pendingIds).toEqual(pending.map(operation => operation.operationId))
+  expect(review?.revisions).toHaveLength(3)
+  expect(review?.local.log.notes).toBe('Cambio 2')
+  expect(await db.syncConflicts.get(independent.id)).toBeUndefined()
+  workspace.close()
+  const reopened = await unlock(scope, passphrase)
+  expect((await reopened.database.syncConflicts.get(first.id))?.code).toBe('unverified_parameter_version')
+  expect(await reopened.database.outbox.count()).toBe(4)
+  reopened.close()
+}, 30_000)
+
+test('mide una confirmación de bóveda con 300 registros y 600 revisiones ficticias', async () => {
+  const { scope, catalog, input } = fixture()
+  const workspace = await provision(scope, catalog, passphrase, 7, 10)
+  const now = new Date().toISOString()
+  const logs = Array.from({ length: 300 }, () => ({
+    id: crypto.randomUUID(), organizationId: scope.organizationId, aqueductId: input.aqueductId, plantId: input.plantId,
+    recordedAt: now, createdAt: now, updatedAt: now, version: 2, seeded: false,
+    responsibleName: input.responsibleName, notes: 'Observación ficticia '.repeat(12), maintenanceDescription: '',
+  }))
+  const measurements = logs.map(log => ({
+    id: crypto.randomUUID(), logId: log.id, parameterId: catalog.parameters[0].id,
+    parameterCode: 'flow', parameterLabel: 'Caudal', parameterVersion: 1, value: 1.75, unit: 'L/s',
+  }))
+  const revisions = logs.flatMap((log, index) => [1, 2].map(version => ({
+    id: crypto.randomUUID(), logId: log.id, version, changedAt: now, changedBy: scope.userId,
+    reason: 'Verificación ficticia', snapshot: { log: { ...log, version }, measurements: [measurements[index]] },
+  })))
+  await workspace.commit(async () => {
+    await workspace.database.operationLogs.bulkAdd(logs)
+    await workspace.database.measurements.bulkAdd(measurements)
+    await workspace.database.logRevisions.bulkAdd(revisions)
+  })
+  const start = performance.now()
+  await workspace.commit(() => workspace.database.metadata.put({ key: cursorKey, value: '300' }))
+  const elapsed = Math.round(performance.now() - start)
+  const inspection = new Dexie('xie-protected')
+  await inspection.open()
+  const row = await inspection.table('vaults').get(scopeKey(scope))
+  console.log('Bóveda ficticia: 300 registros, 600 revisiones, ' + row.ciphertext.byteLength +
+    ' bytes cifrados, confirmación integral en ' + elapsed + ' ms.')
+  expect(row.ciphertext.byteLength).toBeGreaterThan(100000)
+  expect(await workspace.database.logRevisions.count()).toBe(600)
+  workspace.close()
+  inspection.close()
+}, 30_000)
 
 test('cifra el agregado, conserva un borrador y construye la operación inmutable por versión', async () => {
   const { scope, catalog, input, parameterId } = fixture()
@@ -67,6 +132,91 @@ test('cifra el agregado, conserva un borrador y construye la operación inmutabl
   inspect.close()
 }, 30_000)
 
+test('abre formato 1 con pendientes y borradores y lo migra en una escritura autenticada', async () => {
+  const { scope, catalog, input } = fixture()
+  const workspace = await provision(scope, catalog, passphrase, 7, 10)
+  const entry = await workspace.commit(() => saveLog(workspace.database, input, { actorId: scope.userId }))
+  await workspace.commit(() => workspace.database.drafts.put({ id: 'legacy-draft', input, reason: '', parameterSignature: '' }))
+  workspace.close()
+  const inspect = new Dexie('xie-protected')
+  await inspect.open()
+  const table = inspect.table('vaults')
+  const stored = await table.get(scopeKey(scope))
+  const encoder = new TextEncoder()
+  const material = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey'])
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt: stored.salt },
+    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  const aad = (format: number) => encoder.encode(JSON.stringify(
+    ['XIE', 'AES-GCM', 'PBKDF2-SHA-256', 600000, format, format, stored.id, stored.revision]))
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: stored.nonce, additionalData: aad(2) }, key, stored.ciphertext)
+  const legacy = JSON.parse(new TextDecoder().decode(plain))
+  legacy.schema = 1
+  for (const name of Object.keys(legacy.rows).filter(name => name.startsWith('sync'))) delete legacy.rows[name]
+  const nonce = crypto.getRandomValues(new Uint8Array(12))
+  await table.put({ ...stored, format: 1, nonce, ciphertext: await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: aad(1) }, key, encoder.encode(JSON.stringify(legacy))) })
+  const migrated = await unlock(scope, passphrase)
+  expect((await migrated.database.operationLogs.get(entry.id))?.version).toBe(1)
+  expect(await migrated.database.measurements.count()).toBe(1)
+  expect(await migrated.database.logRevisions.count()).toBe(1)
+  expect(await migrated.database.outbox.count()).toBe(1)
+  expect(await migrated.database.drafts.get('legacy-draft')).toBeDefined()
+  expect(await migrated.database.syncReceipts.count()).toBe(0)
+  await migrated.commit(() => migrated.database.metadata.put({ key: 'check', value: 'migrated' }))
+  expect((await table.get(stored.id)).format).toBe(2)
+  migrated.close()
+  inspect.close()
+}, 30_000)
+
+test('valida el acuse y revierte página y cursor si falla la persistencia', async () => {
+  const { scope, catalog, input } = fixture()
+  const workspace = await provision(scope, catalog, passphrase, 7, 10)
+  const database = workspace.database
+  await workspace.commit(() => saveLog(database, input, { actorId: scope.userId }))
+  const operation = (await database.outbox.toArray())[0]
+  const request = await preparePendingOperation(workspace, operation.operationId)
+  const stamp = new Date().toISOString()
+  const raw = { status: 'applied', operationId: operation.operationId, entityId: operation.entityId,
+    revisionId: request.revisionId, serverVersion: 1, appliedAt: stamp }
+  expect(() => parsePush({ ...raw, revisionId: crypto.randomUUID() }, request)).toThrow(/protocolo/)
+  const ack = parsePush(raw, request)
+  if (ack.status !== 'applied') throw new Error('Acuse inválido')
+  const snapshot = { log: { ...request.record, id: request.entityId, organizationId: scope.organizationId,
+    aqueductId: request.aqueductId, plantId: request.plantId, version: 1, createdAt: stamp, updatedAt: stamp },
+    measurements: request.measurements }
+  const rawPage = { status: 'ok', organizationId: scope.organizationId, nextCursor: '1', hasMore: false,
+    changes: [{ position: '1', entityId: request.entityId, version: 1, kind: 'create', operationId: request.operationId,
+      revisionId: request.revisionId, appliedAt: stamp, snapshot, revisions: [
+        { id: request.revisionId, version: 1, changedAt: stamp, changedBy: scope.userId, reason: request.reason, snapshot },
+      ] }] }
+  const page = parsePage(rawPage, scope.organizationId, '0', 6)
+  if (page.status !== 'ok') throw new Error('Página inválida')
+  expect(() => parsePage({ ...rawPage, nextCursor: '3' }, scope.organizationId, '0', 6)).toThrow(/protocolo/)
+  const put = IDBObjectStore.prototype.put
+  const fail = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+    if (this.name === 'vaults') throw new DOMException('Cuota ficticia', 'QuotaExceededError')
+    return put.call(this, value, key)
+  })
+  try {
+    await expect(workspace.commit(() => storeAcknowledgement(database, operation, ack))).rejects.toThrow()
+    await expect(workspace.commit(() => reconcilePage(database, '0', page))).rejects.toThrow()
+    expect(await database.outbox.count()).toBe(1)
+    expect(await database.syncReceipts.count()).toBe(0)
+    expect(await database.syncHistory.count()).toBe(0)
+    expect(await database.metadata.get(cursorKey)).toBeUndefined()
+  } finally { fail.mockRestore() }
+  await workspace.commit(() => reconcilePage(database, '0', page))
+  expect(await database.outbox.count()).toBe(1)
+  await workspace.commit(() => storeAcknowledgement(database, operation, ack))
+  workspace.close()
+  const reopened = await unlock(scope, passphrase)
+  expect(await reopened.database.outbox.count()).toBe(0)
+  expect(await reopened.database.syncReceipts.count()).toBe(1)
+  expect(await reopened.database.metadata.get(cursorKey)).toMatchObject({ value: '1' })
+  expect(retryDelay(100, 1)).toBe(90000)
+  reopened.close()
+}, 30_000)
+
 test('aislamiento, formato incompatible, manipulación y revocación preservan la bóveda', async () => {
   const a = fixture()
   const b = fixture(a.scope.userId)
@@ -86,7 +236,7 @@ test('aislamiento, formato incompatible, manipulación y revocación preservan l
   const row = await table.get(scopeKey(a.scope))
   await table.put({ ...row, ...c.scope, id: scopeKey(c.scope) })
   await expect(unlock(c.scope, passphrase)).rejects.toThrow(/cifrado/)
-  await table.put({ ...row, format: 2 })
+  await table.put({ ...row, format: 3 })
   await expect(unlock(a.scope, passphrase)).rejects.toThrow(/formato incompatible/)
   const tampered = new Uint8Array(row.ciphertext.slice(0))
   tampered[0] ^= 1

@@ -20,11 +20,39 @@ test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', asy
     `)
     const migrations = 'supabase/migrations/'
     for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      if (name.endsWith('_ptap_change_journal.sql')) {
+        await pg.exec(`
+          insert into auth.users values ('20000000-0000-4000-8000-000000000001');
+          insert into public.organizations (id,name) values ('20000000-0000-4000-8000-000000000002','Legado ficticio');
+          insert into public.organization_members (organization_id,user_id,active)
+            values ('20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',true);
+          insert into public.aqueducts (id,organization_id,name) values
+            ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002','Acueducto ficticio');
+          insert into public.plants (id,organization_id,aqueduct_id,name) values
+            ('20000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003','PTAP');
+          insert into public.operation_logs (id,organization_id,aqueduct_id,plant_id,recorded_at,responsible_name,version) values
+            ('20000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003',
+             '20000000-0000-4000-8000-000000000004',now(),'Operador ficticio',3);
+        `)
+      }
       await pg.exec(await readFile(migrations + name, 'utf8'))
     }
     await pg.exec(await readFile('tests/sql/tenant-rls.sql', 'utf8'))
     await pg.exec(await readFile('tests/sql/sync-protocol.sql', 'utf8'))
-    expect((await pg.query('select count(*) as count from public.organizations')).rows).toEqual([{ count: 0 }])
+    await pg.exec(`set role authenticated;
+      select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);`)
+    const legacy = await pg.query(`select public.pull_operation_log_changes(
+      '20000000-0000-4000-8000-000000000002','0',1) as page`)
+    expect(legacy.rows).toMatchObject([{ page: {
+      status: 'ok', nextCursor: '1', hasMore: false,
+      changes: [{ kind: 'bootstrap', version: 3, revisionId: null, revisions: [] }],
+    } }])
+    const empty = await pg.query(`select public.pull_operation_log_changes(
+      '20000000-0000-4000-8000-000000000002','1',1) as page`)
+    expect(empty.rows).toMatchObject([{ page: { status: 'ok', nextCursor: '1', hasMore: false, changes: [] } }])
+    const invalid = await pg.query(`select public.pull_operation_log_changes(
+      '20000000-0000-4000-8000-000000000002','2',1) as page`)
+    expect(invalid.rows).toMatchObject([{ page: { status: 'validation_error', code: 'invalid_cursor' } }])
   } finally {
     await pg.close()
   }

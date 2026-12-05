@@ -7,6 +7,7 @@ import type { Draft, XieDatabase } from '../infrastructure/database'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { activeParameters, editableParameters, getRecord, parameterSignature, saveLog, scopeOf } from '../infrastructure/repository'
 import { demoOperator } from '../infrastructure/seed'
+import { classifyStorageError, StorageFault } from '../infrastructure/storage-diagnostics'
 
 async function prepare(db: XieDatabase, scope: Scope, id: string | undefined, authenticated: boolean) {
   const record = id ? await getRecord(id, db) : null
@@ -64,6 +65,7 @@ function LogForm({ id, initial, draft, available, context }: {
   }, [])
   const [form, setForm] = useState(draft ?? initial)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [draftState, setDraftState] = useState(draft ? 'Borrador recuperado' : '')
   const [draftUnsafe, setDraftUnsafe] = useState(false)
@@ -90,7 +92,7 @@ function LogForm({ id, initial, draft, available, context }: {
     queue.current = queue.current.then(async () => {
       if (latest.current !== next) return
       try {
-        await workspace.commit(() => workspace.database.drafts.put(next))
+        await workspace.commit(() => workspace.database.drafts.put(next), 'draft')
         if (latest.current === next) {
           setDraftUnsafe(false)
           setDraftState('Borrador guardado en este dispositivo')
@@ -120,6 +122,7 @@ function LogForm({ id, initial, draft, available, context }: {
     savingRef.current = true
     setSaving(true)
     setError('')
+    setErrorCode('')
     try {
       await queue.current
       const current = latest.current
@@ -128,13 +131,14 @@ function LogForm({ id, initial, draft, available, context }: {
         expectedParameterSignature: current.parameterSignature,
         correction: id ? { id, expectedVersion: current.expectedVersion!, reason: current.reason } : undefined,
         actorId: workspace.scope?.userId,
-      }))
+      }), 'form')
       if (mounted.current) navigate(path('/registro/' + log.id) + suffix, { replace: true })
     } catch (failure) {
-      const issue = failure as Error
-      setError(issue.name === 'QuotaExceededError' ?
-        'No hay espacio suficiente. El registro no se guardó.' : issue.name === 'Error' ?
-          issue.message : 'No se pudo guardar el registro. Revisa el almacenamiento e inténtalo de nuevo.')
+      const diagnostic = classifyStorageError(failure)
+      setErrorCode(diagnostic.name + ':' + diagnostic.code)
+      setError(failure instanceof StorageFault ? failure.message
+        : diagnostic.code === 'DEXIE_QUOTA' ? 'No hay espacio suficiente. El registro no se guardó.'
+          : 'No se pudo confirmar el guardado. Revisa el espacio antes de volver a intentarlo.')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -182,7 +186,7 @@ function LogForm({ id, initial, draft, available, context }: {
             onChange={event => persist({ ...latest.current, reason: event.target.value })} /></label>}
         </div>
       </fieldset>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert" data-storage-error={errorCode}>{error}</p>}
       {(stale || changedConfiguration) && <div className="error" role="alert">
         <p>El borrador corresponde a una versión anterior. Puedes consultar la versión vigente antes de reemplazar el borrador.</p>
         <button type="button" onClick={() => {

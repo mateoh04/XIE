@@ -32,6 +32,6 @@ export default defineConfig(({ mode }) => {
     },
     workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], navigateFallback: 'index.html', cleanupOutdatedCaches: true, clientsClaim: true },
   })],
-  test: { environment: 'jsdom', setupFiles: ['./tests/setup.ts'], exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'] },
+  test: { environment: 'jsdom', setupFiles: ['./tests/setup.ts'], exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/browser-storage/**'] },
   }
 })

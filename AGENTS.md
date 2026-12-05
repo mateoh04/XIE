@@ -9,3 +9,5 @@
 - Usa datos ficticios en demostraciones y pruebas.
 - Agrega y ejecuta las pruebas necesarias. Reporta los resultados reales y los límites de verificación.
 - Declara una tarea completa únicamente cuando hayas verificado sus criterios.
+
+- Retira pendientes únicamente tras guardar un acuse validado. Guarda cada página y su cursor juntos.

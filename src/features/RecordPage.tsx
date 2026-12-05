@@ -40,10 +40,16 @@ export function RecordPage() {
   const suffix = '?planta=' + record.log.plantId
   return <>
     <Link to={path('/historial') + suffix}>Volver al historial</Link>
-    <div className="section-header"><h1>Detalle del registro</h1><Link className="button" to={path('/registro/' + id + '/corregir') + suffix}>Corregir registro</Link></div>
+    <div className="section-header"><h1>Detalle del registro</h1>{!record.review &&
+      <Link className="button" to={path('/registro/' + id + '/corregir') + suffix}>Corregir registro</Link>}</div>
     <section className="card">
       <p className="badge">Guardado en este dispositivo</p>
       {record.pending > 0 && <p>Pendiente de sincronización</p>}
+      {record.synchronized && <p>Sincronizado</p>}
+      {record.review && <p role="status">Requiere revisión. La versión local y los pendientes se conservaron.</p>}
+      {record.review?.type === 'configuration_conflict' && <p>La configuración del parámetro cambió en el servidor.</p>}
+      {record.review?.code === 'not_found' && <p>El registro base no está disponible en el servidor.</p>}
+      {record.review?.type === 'validation_error' && <p>El servidor no pudo validar la operación. Conserva esta copia para revisión.</p>}
       {record.log.seeded && <p>Registro ficticio de demostración</p>}
       <dl className="values">
         <div><dt>Organización</dt><dd>{record.organization?.name}</dd></div>
@@ -52,9 +58,17 @@ export function RecordPage() {
       </dl>
       <RecordValues {...record} />
     </section>
+    {record.review?.remote && <section className="card">
+      <h2>Versión del servidor</h2>
+      <p>Versión {record.review.remote.log.version}</p>
+      <RecordValues log={{ ...record.review.remote.log, seeded: false }} measurements={record.review.remote.measurements.map(item => ({
+        ...item, logId: id, productName: item.productName ?? undefined, samplingPoint: item.samplingPoint ?? undefined,
+      }))} />
+    </section>}
     <section className="card"><h2>Historial de revisiones</h2>
+      {record.legacyHistoryIncomplete && <p>El servidor conserva un historial parcial de este registro.</p>}
       {record.revisions.map(revision => <details key={revision.id}>
-        <summary>Versión {revision.version} · {revision.reason}</summary>
+        <summary>Versión {revision.version} · {revision.reason}{record.review && 'entityId' in revision ? ' · Servidor' : ''}</summary>
         <p>{formatTime(revision.changedAt)} · {revision.changedBy}</p>
         <RecordValues {...revision.snapshot} />
       </details>)}

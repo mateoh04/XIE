@@ -90,18 +90,22 @@ async function main() {
 
   const admin = createClient(api.origin, adminKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const accounts = []
-  for (const suffix of ['A', 'B']) {
+  for (const suffix of ['A', 'B', 'C', 'D']) {
     const email = 'operador-' + randomUUID() + '@example.test'
     const password = randomBytes(32).toString('base64url')
     const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
     if (error || !data.user || !/^[0-9a-f-]{36}$/i.test(data.user.id)) throw new Error('No se pudo provisionar una cuenta ficticia.')
+    if (suffix === 'D') {
+      accounts.push({ ...accounts[2], email, password, user: data.user.id })
+      continue
+    }
     accounts.push({
       email, password, user: data.user.id, organization: 'Organización ficticia ' + suffix + ' ' + randomUUID(),
       org: randomUUID(), aqueduct: randomUUID(), plant: randomUUID(), log: randomUUID(),
       parameter: randomUUID(), dosage: randomUUID(), otherPlant: randomUUID(), otherParameter: randomUUID(),
     })
   }
-  const sql = accounts.map(account => `
+  const sql = accounts.slice(0, 3).map(account => `
     insert into public.organizations (id, name) values ('${account.org}', '${account.organization}');
     insert into public.organization_members (organization_id, user_id, active) values ('${account.org}', '${account.user}', true);
     insert into public.aqueducts (id, organization_id, name) values ('${account.aqueduct}', '${account.org}', 'Acueducto ficticio');
@@ -114,7 +118,8 @@ async function main() {
       ('${account.otherParameter}', '${account.org}', '${account.otherPlant}', 'flow', 'Caudal', 'L/s', false);
     insert into public.operation_logs (id, organization_id, aqueduct_id, plant_id, recorded_at, responsible_name)
       values ('${account.log}', '${account.org}', '${account.aqueduct}', '${account.plant}', now(), 'Operador ficticio');
-  `).join('\n')
+  `).join('\n') + `insert into public.organization_members (organization_id, user_id, active)
+    values ('${accounts[3].org}', '${accounts[3].user}', true);`
   run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1'], {
     env: dbEnvironment, input: 'begin;\n' + sql + '\ncommit;', stdio: ['pipe', 'ignore', 'pipe'],
   })
@@ -136,7 +141,7 @@ async function main() {
       PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
       XIE_TEST_MEMBERSHIP_FIXTURE: membership.url,
     }
-    for (const [index, suffix] of ['A', 'B'].entries()) {
+    for (const [index, suffix] of ['A', 'B', 'C', 'D'].entries()) {
       const account = accounts[index]
       for (const [field, value] of Object.entries(account)) {
         browserEnvironment['XIE_TEST_' + field.toUpperCase() + '_' + suffix] = value
@@ -144,7 +149,8 @@ async function main() {
     }
     // Only the public key and the ephemeral ordinary-account credentials reach Playwright.
     const verification = spawn(process.execPath, [process.env.npm_execpath, 'run', 'test:e2e', '--',
-      'tests/e2e/supabase-auth.spec.ts', 'tests/e2e/protected-workspace.spec.ts', '--reporter=json', '--workers=1'], {
+      'tests/e2e/supabase-auth.spec.ts', 'tests/e2e/protected-workspace.spec.ts', 'tests/e2e/bidirectional-sync.spec.ts',
+      '--reporter=json', '--workers=1'], {
       env: browserEnvironment, stdio: ['ignore', 'ignore', 'ignore'],
     })
     const [exitCode] = await once(verification, 'exit')
@@ -157,16 +163,27 @@ async function main() {
     for (const test of tests) {
       const result = test.results.at(-1)
       const location = result?.error?.location
+      const milestone = test.annotations?.filter(item => item.type === 'sync-checkpoint').at(-1)?.description
       console.log(test.projectName + ': ' + (result?.status ?? 'not run') +
-        (location ? ' (' + basename(location.file) + ':' + location.line + ')' : ''))
+        (location ? ' (' + basename(location.file) + ':' + location.line + ')' : '') +
+        (result?.status !== 'passed' && milestone ? ' · ' + milestone : ''))
     }
     const passed = tests.filter(test => test.status === 'expected' && test.results.some(result => result.status === 'passed'))
-    if (exitCode !== 0 || tests.length !== 4 ||
-        !['Chromium', 'Móvil'].every(project => passed.filter(test => test.projectName === project).length === 2) ||
+    if (exitCode !== 0 || tests.length !== 6 ||
+        !['Chromium', 'Móvil'].every(project => passed.filter(test => test.projectName === project).length === 3) ||
         report.stats.skipped !== 0 || report.stats.unexpected !== 0) {
-      throw new Error('Deben pasar ambas ejecuciones autenticadas de Playwright sin omisiones.')
+      const totals = query(`select jsonb_build_object(
+        'receipts', (select count(*) from public.applied_operations where organization_id='${accounts[2].org}'),
+        'records', (select count(*) from public.operation_logs where organization_id='${accounts[2].org}'))`)
+      console.log('Fixture multidispositivo: ' + totals.receipts + ' acuses y ' + totals.records + ' registros.')
+      throw new Error('Deben pasar las seis ejecuciones autenticadas de Playwright sin omisiones.')
     }
-    console.log('Supabase Auth, Data API y bóveda offline: pasaron las cuatro ejecuciones.')
+    const coherent = query(`select to_jsonb(count(*) >= 4 and bool_and(
+      l.version = (select count(*) from public.applied_operations r where (r.organization_id,r.entity_id) = (l.organization_id,l.id))
+      and l.version = (select count(*) from public.log_revisions r where (r.organization_id,r.log_id) = (l.organization_id,l.id))
+    )) from public.operation_logs l where l.organization_id='${accounts[2].org}' and l.id <> '${accounts[2].log}'`)
+    if (!coherent) throw new Error('Falló el paso de verificar recibos y revisiones multidispositivo.')
+    console.log('Supabase Auth, bóveda y sincronización: pasaron seis escenarios autenticados sin omisiones.')
   } finally {
     await membership.close()
     await unlink(reportPath).catch(error => { if (error.code !== 'ENOENT') throw error })

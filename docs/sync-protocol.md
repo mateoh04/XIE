@@ -1,6 +1,6 @@
 # Protocolo de escritura PTAP · versión 1
 
-El RPC `public.apply_operation_log(request jsonb)` aplica un agregado completo en Supabase. TASK-003.1 habilita el servidor. La demostración sigue en IndexedDB y la interfaz de organizaciones conserva su modo de consulta. El cliente todavía no invoca el RPC ni cambia el estado del outbox.
+El RPC `public.apply_operation_log(request jsonb)` aplica un agregado completo en Supabase. La demostración sigue en IndexedDB. El cliente autenticado invoca el RPC y retira pendientes solo tras un acuse durable.
 
 ## Solicitud
 
@@ -56,6 +56,10 @@ Después de un fallo transitorio de red, un error de serialización o una respue
 
 ## Integración futura
 
-TASK-003.2 implementa la bóveda por usuario y organización y el constructor puro `buildOperationRequest`, con búsqueda de revisión en `preparePendingOperation`. El cliente todavía carece de envío, procesamiento de acuses y descarga incremental.
+TASK-003.2 implementa la bóveda por usuario y organización y el constructor puro `buildOperationRequest`, con búsqueda de revisión en `preparePendingOperation`. TASK-003.3 incorpora envío, acuses y descarga incremental.
 
-El constructor une el outbox con la revisión local inmutable por `logId` y `targetVersion`, toma de ella el UUID, el motivo, la hora y la instantánea y verifica el ámbito y la versión. La cola de demostración queda fuera de esa adaptación. TASK-003.3 debe enviar en orden de versión por registro, persistir los acuses, preservar las ediciones en conflicto y definir un cursor de lectura por organización, paginación estable, recuperación y reconciliación. El RPC no ofrece descarga incremental ni resuelve conflictos automáticamente.
+El constructor une el outbox con la revisión local inmutable por `logId` y `targetVersion`, toma de ella el UUID, el motivo, la hora y la instantánea y verifica el ámbito y la versión. La cola de demostración queda fuera de esa adaptación. El coordinador envía por versión, guarda acuses, conserva conflictos y usa el RPC de lectura con un cursor por organización. La resolución interactiva sigue pendiente.
+
+## Sincronización de TASK-003.3
+
+El cliente autenticado usa este RPC y el diario paginado de TASK-003.3. [Envío y conciliación](sync-engine.md)

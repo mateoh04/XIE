@@ -4,7 +4,8 @@ import type { Session } from '@supabase/supabase-js'
 import { OfflineText, useStatus } from '../app/Status'
 import { WorkspaceContext } from '../app/WorkspaceContext'
 import { WorkspaceView } from '../app/WorkspaceView'
-import { authorizedCatalog } from '../infrastructure/catalog'
+import { authorizedCatalog, verifyMembership } from '../infrastructure/catalog'
+import { SyncControls } from './SyncControls'
 import { supabase } from '../infrastructure/supabase'
 import { ActiveVault, blockVault, defaultInactivityMinutes, defaultOfflineDays, localVaults, provision, scopeKey, unlock,
   type Catalog, type VaultScope } from '../infrastructure/vault'
@@ -95,9 +96,13 @@ export default function Account() {
         if (request.signal.aborted || userRef.current !== user) return
         const rows = await localVaults(user)
         if (request.signal.aborted || userRef.current !== user) return
-        const unavailable = rows.filter(row => !entries.some(entry => entry.organization.id === row.organizationId))
+        const unavailable: Directory = []
+        for (const row of rows.filter(row => !entries.some(entry => entry.organization.id === row.organizationId))) {
+          if (!await verifyMembership(client, row, request.signal)) unavailable.push(row)
+        }
+        if (request.signal.aborted || userRef.current !== user) return
         const current = activeRef.current
-        const lostAccess = current && !entries.some(entry => entry.organization.id === current.scope.organizationId)
+        const lostAccess = current && unavailable.some(row => row.id === scopeKey(current.scope))
         if (lostAccess) close(true)
         await Promise.all(unavailable.map(blockVault))
         if (!request.signal.aborted && userRef.current === user) {
@@ -112,6 +117,12 @@ export default function Account() {
     return () => request.abort()
   }, [user, online, check, close])
 
+  const syncRevoked = useCallback(() => {
+    close(true)
+    setError(offlineRequired)
+    setCheck(value => value + 1)
+  }, [close])
+
   useEffect(() => {
     const recheck = () => setCheck(value => value + 1)
     window.addEventListener('focus', recheck)
@@ -124,7 +135,7 @@ export default function Account() {
     const touch = () => { last = Date.now() }
     const tick = () => {
       const now = Date.now()
-      if (now >= active.policy.expiresAt || now + 60000 < active.policy.verifiedAt) {
+      if (!active.isUsable()) {
         close(true)
         setError(offlineRequired)
       } else if (now - last >= active.policy.inactivityMinutes * 60000) {
@@ -212,12 +223,14 @@ export default function Account() {
       const days = Number(fields.get('days') ?? defaultOfflineDays)
       const minutes = Number(fields.get('minutes') ?? defaultInactivityMinutes)
       if (user && online && supabase) {
+        if (!await verifyMembership(supabase, target, request.signal)) {
+          await blockVault(target)
+          throw new Error(offlineRequired)
+        }
         const authorized = await authorizedCatalog(supabase, user, request.signal)
         entry = authorized.find(item => item.organization.id === target.organizationId)
         if (!entry) {
-          await blockVault(target)
-          channel.current?.postMessage({ lock: scopeKey(target) })
-          throw new Error(offlineRequired)
+          throw new Error('No se pudo descargar el catálogo completo de la organización.')
         }
       }
       if (request.signal.aborted || expectedUser !== userRef.current) return
@@ -242,7 +255,12 @@ export default function Account() {
   }
 
   if (active && (!user || active.scope.userId === user)) return <WorkspaceContext.Provider value={active}>
-    <Routes><Route path="/acceso/*" element={<WorkspaceView controls={<div className="actions">
+    <Routes><Route path="/acceso/*" element={<WorkspaceView syncPanel={
+      <SyncControls vault={active} userId={user} onRevoked={syncRevoked} onSignIn={() => {
+        if (user) void signOut()
+        else { close(true); navigate('/acceso', { replace: true }) }
+      }} />
+    } controls={<div className="actions">
       <span>{user && online ? 'Sesión en línea · espacio local' : 'Acceso local sin conexión'}</span>
       {warn && <span role="status">El acceso local vence en menos de un día.</span>}
       <button onClick={() => { close(true); navigate('/acceso', { replace: true }) }}>Bloquear espacio</button>

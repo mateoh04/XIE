@@ -1,0 +1,66 @@
+import { createClient } from '@supabase/supabase-js'
+import type { ApplyOperationLogRequest } from '../domain/sync-protocol'
+import { parsePage, parsePush, SyncProtocolError } from '../domain/change-protocol'
+import { MembershipCheckError, organizationCatalog, verifyMembership } from './catalog'
+import { config, supabase } from './supabase'
+import type { VaultScope } from './vault'
+
+export class SyncFault extends Error {
+  constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
+}
+
+export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (!config || !supabase) throw new SyncFault('session', 'Inicia sesión para sincronizar.')
+  const { data, error } = await supabase.auth.getSession()
+  signal.throwIfAborted()
+  if (error || !data.session || data.session.user.id !== scope.userId) {
+    throw new SyncFault('session', 'Inicia sesión con la cuenta de este espacio para sincronizar.')
+  }
+  const token = data.session.access_token
+  // Bind all requests in this cycle to the verified workspace account, even if the SDK session changes.
+  const client = createClient(config.url, config.key, {
+    accessToken: async () => {
+      signal.throwIfAborted()
+      return token
+    },
+  })
+  const deadline = () => AbortSignal.any([signal, AbortSignal.timeout(12000)])
+  const membership = async () => {
+    const authorized = await verifyMembership(client, scope, deadline()).catch(error => {
+      if (error instanceof MembershipCheckError && error.status === 401) {
+        throw new SyncFault('session', 'Inicia sesión para sincronizar.')
+      }
+      throw new SyncFault('transient', 'No se pudo verificar la membresía en el servidor.')
+    })
+    signal.throwIfAborted()
+    if (!authorized) throw new SyncFault('revoked', 'Se requiere verificar el acceso en línea.')
+  }
+  await membership()
+  function checkError(result: { error: unknown; status: number }) {
+    signal.throwIfAborted()
+    if (!result.error) return
+    if (result.status === 401) throw new SyncFault('session', 'Inicia sesión para sincronizar.')
+    if (result.status === 0 || result.status === 408 || result.status === 429 || result.status >= 500) {
+      throw new SyncFault('transient', 'No se pudo conectar con el servidor. Vuelve a intentar.')
+    }
+    throw new SyncProtocolError()
+  }
+  return {
+    membership,
+    async catalog() { return organizationCatalog(client, scope.organizationId, deadline()) },
+    async push(request: ApplyOperationLogRequest) {
+      const result = await client.rpc('apply_operation_log', { request }).abortSignal(deadline())
+      checkError(result)
+      return parsePush(result.data, request)
+    },
+    async pull(after: string, limit: number) {
+      const result = await client.rpc('pull_operation_log_changes', {
+        organization: scope.organizationId, cursor_position: after, page_size: limit,
+      }).abortSignal(deadline())
+      checkError(result)
+      return parsePage(result.data, scope.organizationId, after, limit)
+    },
+  }
+}
+export type SyncTransport = Awaited<ReturnType<typeof openSyncTransport>>

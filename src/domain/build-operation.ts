@@ -55,7 +55,10 @@ export function buildOperationRequest(
     measurements: measurements.map(wireMeasurement).sort((a, b) => a.parameterId.localeCompare(b.parameterId)),
     revisionId: revision.id, reason: revision.reason, clientChangedAt: revision.changedAt,
   })
-  if (!result.success || new TextEncoder().encode(JSON.stringify(result.data)).byteLength > 240 * 1024) {
+  if (!result.success) {
+    throw new Error('La operación supera los límites o no cumple el protocolo remoto.', { cause: result.error })
+  }
+  if (new TextEncoder().encode(JSON.stringify(result.data)).byteLength > 240 * 1024) {
     throw new Error('La operación supera los límites o no cumple el protocolo remoto.')
   }
   return result.data
