@@ -28,3 +28,5 @@ La primera versión del agregado es 1. Cada corrección exige la versión local 
 ## Sincronización de TASK-003.3
 
 El formato protegido 2 guarda cursores, acuses, reintentos, revisiones remotas y conflictos. Mantiene la lectura de formato 1. [Migración y diario](sync-engine.md)
+
+**syncConflictArchive** pertenece al formato 3 de la bóveda autenticada. Conserva la revisión del conflicto, el agregado local y remoto, las revisiones y operaciones inmutables, el borrador obsoleto, el gestor, el motivo, la decisión y sus vínculos con las operaciones sustituidas y nuevas. Las revisiones archivadas quedan separadas de las versiones autorizadas aunque tengan el mismo número.

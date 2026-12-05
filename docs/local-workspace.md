@@ -35,3 +35,7 @@ Para reproducir la verificación en un Supabase local efímero usa `npm run test
 ## Sincronización de TASK-003.3
 
 La bóveda se sincroniza en primer plano con una sesión remota válida. El historial incluye registros descargados y una intención local en conflicto permanece disponible para revisión. [Motor](sync-engine.md)
+
+## Archivo de conflictos y capacidad
+
+El formato 3 añade un archivo cifrado. Los formatos 1 y 2 se autentican con sus datos asociados originales y se migran al guardar. La confirmación guarda el archivo, la versión adoptada y el pendiente nuevo juntos. La capacidad se mide sobre la última instantánea durable y avisa al 80 % de 12 MiB, de forma independiente de la cuota del navegador. Si falta espacio, conserva el último estado y el cursor. No hay exportación ni restauración de bóvedas.

@@ -100,6 +100,16 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
     ...flow(a.dosage), parameterCode: 'dosage', parameterLabel: 'Dosificación', unit: 'mg/L', productName: 'Producto ficticio',
   }])
   const before = [facts(a), facts(b)]
+  const recover = async (connection, request) => {
+    const result = await connection.rpc('recover_operation_log_receipt', { request })
+    assert.ok(!result.error, 'Falló la consulta del recibo: ' + (result.error?.code ?? ''))
+    return result.data
+  }
+  assert.deepEqual(await recover(userA, first), { status: 'no_receipt' })
+  assert.deepEqual(await recover(userB, first), { status: 'forbidden' })
+  const anonymousRecovery = await client().rpc('recover_operation_log_receipt', { request: first })
+  assert.ok([401, 403].includes(anonymousRecovery.status))
+  assert.deepEqual([facts(a), facts(b)], before)
   await verify(userB, first, 'forbidden')
   const anonymous = await client().rpc('apply_operation_log', { request: first })
   assert.ok([401, 403].includes(anonymous.status))
@@ -128,6 +138,12 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   console.log('RPC: alta concurrente y recibos idempotentes')
   const acknowledgements = await Promise.all([apply(userA, first), apply(userA, first)])
   assert.deepEqual(acknowledgements.map(response => response.status).sort(), ['already_applied', 'applied'])
+  const acceptedFacts = [facts(a), facts(b)]
+  assert.equal((await recover(userA, first)).status, 'already_applied')
+  assert.deepEqual(await recover(userA, { ...first, reason: 'Otro motivo ficticio' }),
+    { status: 'validation_error', code: 'operation_id_reused' })
+  assert.deepEqual(await recover(userB, first), { status: 'forbidden' })
+  assert.deepEqual([facts(a), facts(b)], acceptedFacts)
   const original = acknowledgements.find(response => response.status === 'applied')
   const retry = { ...original, status: 'already_applied' }
   assert.deepEqual(acknowledgements.find(response => response.status === 'already_applied'), retry)

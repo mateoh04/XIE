@@ -3,13 +3,134 @@ import Dexie from 'dexie'
 import { IDBObjectStore } from 'fake-indexeddb'
 import { expect, test, vi } from 'vitest'
 import { blockVault, localVaults, provision, scopeKey, unlock, type Catalog, type VaultScope } from '../src/infrastructure/vault'
-import { preparePendingOperation, saveLog } from '../src/infrastructure/repository'
+import { parameterSignature, preparePendingOperation, saveLog } from '../src/infrastructure/repository'
 import type { LogInput } from '../src/domain/validation'
 import { parsePage, parsePush } from '../src/domain/change-protocol'
 import { cursorKey, pendingByVersion, preserveReview, reconcilePage, storeAcknowledgement } from '../src/infrastructure/sync-reconciliation'
 import { retryDelay } from '../src/infrastructure/sync-coordinator'
+import { checkReapply, resolveConflict, resolutionInput } from '../src/infrastructure/conflict-resolution'
+import type { SyncTransport } from '../src/infrastructure/sync-transport'
+import type { JournalSnapshot } from '../src/domain/change-protocol'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
+
+test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el archivo tras reabrir', async strategy => {
+  const { scope, catalog, input, parameterId } = fixture()
+  const vault = await provision(scope, catalog, passphrase, 7, 10)
+  const db = vault.database
+  const log = await vault.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  const local = (await pendingByVersion(db, log.id))[0]
+  const [parameter] = catalog.parameters
+  expect(() => checkReapply(local.payload, [parameter])).not.toThrow()
+  expect(() => checkReapply(local.payload, [{ ...parameter, unit: 'm³/h' }])).toThrow(/configuración cambió/)
+  const { seeded: _, ...serverLog } = log
+  expect(_).toBe(false)
+  const remote: JournalSnapshot = { log: { ...serverLog, version: 2, notes: 'Servidor' },
+    measurements: local.payload.measurements.map(reading => ({
+      id: reading.id, parameterId, parameterCode: reading.parameterCode, parameterLabel: reading.parameterLabel,
+      parameterVersion: reading.parameterVersion, unit: reading.unit, value: 12, productName: null, samplingPoint: null,
+    })),
+  }
+  await vault.commit(async () => {
+    await preserveReview(db, [local], 'divergence', remote)
+    await db.syncRecords.put({ entityId: log.id, confirmedVersion: 0, remote })
+    await db.drafts.put({ id: 'correction:' + log.id, input, reason: 'Borrador ficticio', parameterSignature: '' })
+  })
+  const review = (await db.syncConflicts.get(log.id))!
+  const immutable = await preparePendingOperation(vault, local.operationId)
+  const recoverReceipt = vi.fn<SyncTransport['recoverReceipt']>().mockResolvedValue(strategy === 'server' ? {
+    status: 'already_applied', operationId: immutable.operationId, entityId: log.id, serverVersion: 1,
+    revisionId: immutable.revisionId, appliedAt: log.createdAt,
+  } : undefined)
+  const connect = async (): Promise<SyncTransport> => ({
+    membership: async () => {}, catalog: async () => catalog, push: vi.fn(), recoverReceipt,
+    pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
+  })
+  const signal = new AbortController().signal
+  const decision = { entityId: log.id, detectedAt: review.detectedAt, expectedVersion: 2,
+    strategy, reason: 'Decisión ficticia', input: { ...resolutionInput(local.payload), notes: 'Manual' },
+    expectedParameterSignature: parameterSignature(catalog.parameters) }
+  vi.stubGlobal('navigator', { onLine: true,
+    locks: { request: (_name: string, _options: unknown, callback: () => Promise<void>) => callback() },
+  })
+  try {
+    await expect(resolveConflict(vault, { ...decision, expectedVersion: 1 }, signal, connect)).rejects.toThrow(/cambió/)
+    expect(recoverReceipt).not.toHaveBeenCalled()
+    await expect(resolveConflict(vault, decision, signal, async () => { throw new Error('Acceso rechazado') }))
+      .rejects.toThrow('Acceso rechazado')
+    if (strategy === 'manual') {
+      await expect(resolveConflict(vault, { ...decision, input: { ...input, responsibleName: '' } }, signal, connect))
+        .rejects.toThrow(/Responsable/)
+      expect(await db.syncConflicts.count()).toBe(1)
+      expect(await db.outbox.count()).toBe(1)
+      expect(await db.syncConflictArchive.count()).toBe(0)
+    }
+    if (strategy === 'server') {
+      const put = IDBObjectStore.prototype.put
+      const deny = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+        if (this.name === 'vaults') throw new DOMException('Cuota ficticia', 'QuotaExceededError')
+        return put.call(this, value, key)
+      })
+      try {
+        await expect(resolveConflict(vault, decision, signal, connect)).rejects.toThrow(/espacio suficiente/)
+        expect(await db.syncConflicts.count()).toBe(1)
+        expect(await db.outbox.count()).toBe(1)
+        expect(await db.drafts.count()).toBe(1)
+        expect(await db.syncReceipts.count()).toBe(0)
+        expect(await db.syncConflictArchive.count()).toBe(0)
+      } finally { deny.mockRestore() }
+    }
+    await resolveConflict(vault, decision, signal, connect)
+    expect(recoverReceipt).toHaveBeenLastCalledWith(immutable)
+  } finally {
+    vi.unstubAllGlobals()
+    vault.close()
+  }
+  const inspect = new Dexie('xie-protected')
+  await inspect.open()
+  const envelope = await inspect.table('vaults').get(scopeKey(scope))
+  expect(inspect.tables.map(table => table.name)).toEqual(['vaults'])
+  expect(JSON.stringify(envelope)).not.toContain('Decisión ficticia')
+  expect(new TextDecoder().decode(envelope.ciphertext)).not.toContain('Borrador ficticio')
+  inspect.close()
+  const reopened = await unlock(scope, passphrase)
+  try {
+    const [archived] = await reopened.database.syncConflictArchive.toArray()
+    expect(archived).toMatchObject({ strategy, operations: [JSON.parse(JSON.stringify(local))], draft: { reason: 'Borrador ficticio' },
+      supersededIds: strategy === 'server' ? [] : [immutable.operationId] })
+    expect(await reopened.database.syncReceipts.count()).toBe(strategy === 'server' ? 1 : 0)
+    expect(await reopened.database.syncConflicts.count()).toBe(0)
+    expect(await reopened.database.logRevisions.get(immutable.revisionId)).toBeUndefined()
+    const operations = await pendingByVersion(reopened.database, log.id)
+    if (strategy === 'server') expect(operations).toEqual([])
+    else expect(operations).toEqual([expect.objectContaining({ baseVersion: 2, targetVersion: 3,
+      operationId: archived.newOperationId, payload: expect.objectContaining({
+        log: expect.objectContaining({ notes: strategy === 'manual' ? 'Manual' : input.notes }),
+        measurements: [expect.objectContaining({ value: 0, unit: 'L/s' })],
+      }),
+    })])
+    if (strategy === 'reapply') {
+      const nextSnapshot = { ...remote, log: { ...remote.log, version: 3, notes: 'Otro dispositivo' } }
+      const revisionId = crypto.randomUUID()
+      const page = parsePage({
+        status: 'ok', organizationId: scope.organizationId, nextCursor: '1', hasMore: false,
+        changes: [{
+          position: '1', entityId: log.id, version: 3, kind: 'update',
+          operationId: crypto.randomUUID(), revisionId, appliedAt: log.updatedAt, snapshot: nextSnapshot,
+          revisions: [{ id: revisionId, version: 3, snapshot: nextSnapshot, changedAt: log.updatedAt,
+            changedBy: crypto.randomUUID(), reason: 'Nueva corrección ficticia' }],
+        }],
+      }, scope.organizationId, '0', 6)
+      if (page.status !== 'ok') throw new Error('Página ficticia inválida')
+      await reopened.commit(() => reconcilePage(reopened.database, '0', page))
+      expect(await reopened.database.syncConflicts.get(log.id)).toMatchObject({
+        pendingIds: [archived.newOperationId], remoteVersion: 3,
+      })
+      expect(await reopened.database.syncConflictArchive.count()).toBe(1)
+    }
+  } finally { reopened.close() }
+}, 30000)
+
 function fixture(userId: string = crypto.randomUUID()) {
   const organizationId = crypto.randomUUID()
   const aqueductId = crypto.randomUUID()
@@ -132,7 +253,7 @@ test('cifra el agregado, conserva un borrador y construye la operación inmutabl
   inspect.close()
 }, 30_000)
 
-test('abre formato 1 con pendientes y borradores y lo migra en una escritura autenticada', async () => {
+test.each([1, 2])('abre formato %i con pendientes y borradores y lo migra en una escritura autenticada', async format => {
   const { scope, catalog, input } = fixture()
   const workspace = await provision(scope, catalog, passphrase, 7, 10)
   const entry = await workspace.commit(() => saveLog(workspace.database, input, { actorId: scope.userId }))
@@ -148,13 +269,14 @@ test('abre formato 1 con pendientes y borradores y lo migra en una escritura aut
     material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
   const aad = (format: number) => encoder.encode(JSON.stringify(
     ['XIE', 'AES-GCM', 'PBKDF2-SHA-256', 600000, format, format, stored.id, stored.revision]))
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: stored.nonce, additionalData: aad(2) }, key, stored.ciphertext)
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: stored.nonce, additionalData: aad(3) }, key, stored.ciphertext)
   const legacy = JSON.parse(new TextDecoder().decode(plain))
-  legacy.schema = 1
-  for (const name of Object.keys(legacy.rows).filter(name => name.startsWith('sync'))) delete legacy.rows[name]
+  legacy.schema = format
+  delete legacy.rows.syncConflictArchive
+  if (format === 1) for (const name of Object.keys(legacy.rows).filter(name => name.startsWith('sync'))) delete legacy.rows[name]
   const nonce = crypto.getRandomValues(new Uint8Array(12))
-  await table.put({ ...stored, format: 1, nonce, ciphertext: await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: nonce, additionalData: aad(1) }, key, encoder.encode(JSON.stringify(legacy))) })
+  await table.put({ ...stored, format, nonce, ciphertext: await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: aad(format) }, key, encoder.encode(JSON.stringify(legacy))) })
   const migrated = await unlock(scope, passphrase)
   expect((await migrated.database.operationLogs.get(entry.id))?.version).toBe(1)
   expect(await migrated.database.measurements.count()).toBe(1)
@@ -163,7 +285,7 @@ test('abre formato 1 con pendientes y borradores y lo migra en una escritura aut
   expect(await migrated.database.drafts.get('legacy-draft')).toBeDefined()
   expect(await migrated.database.syncReceipts.count()).toBe(0)
   await migrated.commit(() => migrated.database.metadata.put({ key: 'check', value: 'migrated' }))
-  expect((await table.get(stored.id)).format).toBe(2)
+  expect((await table.get(stored.id)).format).toBe(3)
   migrated.close()
   inspect.close()
 }, 30_000)
@@ -236,7 +358,7 @@ test('aislamiento, formato incompatible, manipulación y revocación preservan l
   const row = await table.get(scopeKey(a.scope))
   await table.put({ ...row, ...c.scope, id: scopeKey(c.scope) })
   await expect(unlock(c.scope, passphrase)).rejects.toThrow(/cifrado/)
-  await table.put({ ...row, format: 3 })
+  await table.put({ ...row, format: 4 })
   await expect(unlock(a.scope, passphrase)).rejects.toThrow(/formato incompatible/)
   const tampered = new Uint8Array(row.ciphertext.slice(0))
   tampered[0] ^= 1

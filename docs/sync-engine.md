@@ -22,7 +22,11 @@ La migración bloquea las tablas del agregado y de recibos mientras captura los 
 
 ## Conciliación y conflictos
 
-Una página y su cursor se guardan juntos. El cliente verifica el orden continuo, los IDs, el ámbito y el catálogo antes de guardar. Las revisiones remotas y la intención local se almacenan separadamente, incluso si comparten versión. Los registros con pendientes conservan el agregado local. La presencia de una operación propia en el diario evita confundirla con una divergencia, pero no sustituye el acuse. Un conflicto conserva la intención, las revisiones asociadas, los UUID pendientes y la copia remota autorizada. El detalle muestra ambas versiones y la resolución interactiva queda para TASK-003.4.
+Una página y su cursor se guardan juntos. El cliente verifica el orden continuo, los IDs, el ámbito y el catálogo antes de guardar. Las revisiones remotas y la intención local se almacenan separadamente, incluso si comparten versión. Los registros con pendientes conservan el agregado local. La presencia de una operación propia en el diario evita confundirla con una divergencia, pero no sustituye el acuse.
+
+La vista de conflictos compara la intención y la versión del servidor sin conexión. Para confirmar, un gestor autenticado puede conservar el servidor, reaplicar su intención o introducir una corrección manual. La confirmación toma el mismo Web Lock que la sincronización, verifica la membresía, descarga hasta alcanzar un extremo del diario y comprueba que la versión comparada sigue vigente. Un RPC recupera el acuse de la primera operación pendiente con la solicitud inmutable, sin enviar una escritura nueva. Las operaciones posteriores esperan a que se confirme la primera.
+
+Una sola escritura cifrada archiva la intención, revisiones, operaciones y borrador anterior, adopta el agregado autorizado y, si se pidió una corrección, crea una nueva operación con la versión autorizada como base. Los acuses se guardan únicamente si el servidor los devuelve. Una actualización remota posterior a la verificación puede producir un nuevo conflicto al aplicar la nueva corrección. Las configuraciones incompatibles requieren corrección manual sobre mediciones revisadas; los conflictos no versionados y las comparaciones ambiguas conservan los pendientes.
 
 **Sincronizado** se muestra cuando el servidor confirmó la versión visible y no queda una intención posterior pendiente ni una revisión abierta. La hora de última consulta confirmada describe contacto efectivo con el servidor.
 
@@ -30,8 +34,10 @@ Una página y su cursor se guardan juntos. El cliente verifica el orden continuo
 
 El formato 2 incorpora tablas de revisiones del servidor, versiones confirmadas, recibos, espera persistente y conflictos. El cursor se guarda en los metadatos cifrados. El formato 1 se autentica con sus datos asociados originales, se valida su conjunto de tablas y se incorporan las nuevas tablas vacías. El próximo guardado sustituye el sobre por formato 2 con comparación de revisión. Un error no borra el sobre anterior.
 
-El límite provisional sigue siendo 12 MiB de JSON antes de cifrar. El procesamiento utiliza memoria proporcional al tamaño de la bóveda porque conserva tablas en memoria, serializa y cifra la instantánea. Alcanzar la cuota o el límite detiene el progreso del cursor. No se descartan registros para liberar espacio. Las mediciones de desarrollo no representan el rendimiento de un teléfono.
+El formato 3 agrega el archivo cifrado de conflictos a las tablas del formato 2. Ambos formatos anteriores pueden abrirse y se migran en la siguiente escritura, tras autenticar el sobre original.
+
+El límite provisional sigue siendo 12 MiB de JSON antes de cifrar. Al 80 % se muestra una advertencia basada en el tamaño de la última instantánea durable. La cuota del navegador es independiente. El procesamiento utiliza memoria proporcional al tamaño de la bóveda porque conserva tablas en memoria, serializa y cifra la instantánea. Alcanzar la cuota o el límite detiene el progreso del cursor. No se descartan registros para liberar espacio. Las mediciones de desarrollo no representan el rendimiento de un teléfono.
 
 Una prueba en el equipo de desarrollo con 300 registros, 300 lecturas y 600 revisiones ficticias produjo 1.006.856 bytes cifrados. Una confirmación integral de esa instantánea tomó 39 ms con Node.js 24, Web Crypto y el motor IndexedDB de pruebas. La medición excluye el desbloqueo, la red y las latencias de IndexedDB en teléfonos.
 
-TASK-003.4 deberá ofrecer comparación y resolución explícitas, rebase de una nueva intención sobre la versión autorizada, preservación del historial de conflictos y un manejo de capacidad y recuperación más amplio. [Protocolo de escritura](sync-protocol.md) · [Modelo de amenazas](security-threat-model.md)
+La exportación, la restauración de respaldos y la recuperación de una bóveda perdida siguen fuera del alcance. [Protocolo de escritura](sync-protocol.md) · [Modelo de amenazas](security-threat-model.md)

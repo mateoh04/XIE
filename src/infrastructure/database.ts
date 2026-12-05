@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Aqueduct, Log, Measurement, Organization, OutboxOperation, Parameter, Plant, Revision } from '../domain/models'
 import type { LogInput } from '../domain/validation'
-import type { ReviewRecord, RetryState, ServerRevision, StoredAcknowledgement, SyncRecord } from './sync-state'
+import type { ConflictArchive, ReviewRecord, RetryState, ServerRevision, StoredAcknowledgement, SyncRecord } from './sync-state'
 
 export interface Draft {
   id: string; input: LogInput; reason: string; expectedVersion?: number; parameterSignature: string; writeId?: string
@@ -22,6 +22,7 @@ export class XieDatabase extends Dexie {
   syncReceipts!: Table<StoredAcknowledgement, string>
   syncRetries!: Table<RetryState, string>
   syncConflicts!: Table<ReviewRecord, string>
+  syncConflictArchive!: Table<ConflictArchive, string>
 
   constructor(name = 'xie', options?: ConstructorParameters<typeof Dexie>[1], readonly protectedSchema = false) {
     super(name, options)
@@ -38,6 +39,7 @@ export class XieDatabase extends Dexie {
       syncRecords: 'entityId', syncHistory: 'id,entityId', syncReceipts: 'operationId,entityId',
       syncRetries: 'operationId,entityId', syncConflicts: 'entityId',
     })
+    if (protectedSchema) this.version(3).stores({ syncConflictArchive: 'id,entityId' })
   }
 }
 export const db = new XieDatabase()

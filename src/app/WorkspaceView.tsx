@@ -5,6 +5,7 @@ import { NavLink, Route, Routes, useNavigate, useSearchParams } from 'react-rout
 import { Dashboard, History, Settings } from '../features/Overview'
 import { RecordPage } from '../features/RecordPage'
 import { LogFormPage } from '../features/LogForm'
+import { ConflictPage } from '../features/ConflictPage'
 import { useStatus } from './Status'
 import { useWorkspace, useWorkspacePath } from './WorkspaceContext'
 
@@ -65,6 +66,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
           <Route path="registro/nuevo" element={<LogFormPage key={plant.id} scope={scope} />} />
           <Route path="registro/:id" element={<RecordPage />} />
           <Route path="registro/:id/corregir" element={<LogFormPage scope={scope} />} />
+          <Route path="registro/:id/conflicto" element={<ConflictPage />} />
           <Route path="ajustes" element={<Settings key={organization.id} organizationId={organization.id} suffix={suffix} />} />
           <Route path="*" element={<h1>Página no encontrada</h1>} />
         </Routes>
