@@ -21,8 +21,18 @@ async function create(page: Page, name: string, flow: string) {
   await page.getByRole('link', { name: 'Nuevo registro' }).click()
   await page.getByLabel('Responsable').fill(name)
   await page.getByLabel('Caudal (L/s)').fill(flow)
+  await expect(page.getByText('Borrador guardado en este dispositivo', { exact: true })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Guardar registro' }).click()
-  await expect(page.getByRole('heading', { name: 'Detalle del registro' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Detalle del registro' })).toBeVisible({ timeout: 15000 }).catch(async error => {
+    const alert = (await page.getByRole('alert').allTextContents()).join(' ')
+    const category = /otra pestaña|no está vigente/i.test(alert) ? 'revision de boveda'
+      : /catálogo|configuración|parámetro/i.test(alert) ? 'catalogo'
+        : /espacio suficiente|almacenamiento/i.test(alert) ? 'persistencia'
+          : /verificar el acceso/i.test(alert) ? 'acceso local'
+            : alert ? 'otro error de guardado' : 'sin alerta'
+    test.info().annotations.push({ type: 'sync-checkpoint', description: 'guardar registro independiente: ' + category })
+    throw error
+  })
 }
 
 async function edit(page: Page, flow: string, reason: string) {
