@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ClipboardList, Droplet, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
-import { NavLink, Route, Routes, useNavigate, useSearchParams } from 'react-router'
+import { ClipboardList, Droplet, FileText, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
+import { NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Dashboard, History, Settings } from '../features/Overview'
 import { RecordPage } from '../features/RecordPage'
 import { LogFormPage } from '../features/LogForm'
 import { ConflictPage } from '../features/ConflictPage'
+import { ReportsPage } from '../features/reports/ReportsPage'
 import { useStatus } from './Status'
 import { useWorkspace, useWorkspacePath } from './WorkspaceContext'
 
@@ -20,6 +21,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
   }, [db])
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { online } = useStatus()
   if (!catalog) return <main role="status">Cargando organización y plantas…</main>
   const selected = catalog.plants.find(plant => plant.id === params.get('planta'))
@@ -30,8 +32,10 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
   if (!organization || !aqueduct || !plant) return <main role="alert">No hay plantas disponibles para esta selección.</main>
   const scope = { organizationId: organization.id, aqueductId: aqueduct.id, plantId: plant.id }
   const suffix = '?planta=' + plant.id
+  const selectionPath = pathname === workspacePath('/informes') ? pathname : workspacePath('/')
   const nav = [
     { path: '/', title: 'Inicio', icon: House }, { path: '/historial', title: 'Historial', icon: ClipboardList },
+    { path: '/informes', title: 'Informes', icon: FileText },
     { path: '/ajustes', title: 'Ajustes', icon: SettingsIcon },
   ]
   return <div className="shell">
@@ -50,11 +54,11 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
         {syncPanel}
         <section className="context" aria-label="Selección de planta">
           <div><span>Organización</span><strong>{organization.name}</strong></div>
-          <label>Acueducto<select value={aqueduct.id} onChange={event => navigate(workspacePath('/') + '?acueducto=' + event.target.value)}>
+          <label>Acueducto<select value={aqueduct.id} onChange={event => navigate(selectionPath + '?acueducto=' + event.target.value)}>
             {catalog.aqueducts.filter(item => catalog.plants.some(itemPlant => itemPlant.aqueductId === item.id))
               .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
-          <label>Planta de tratamiento<select value={plant.id} onChange={event => navigate(workspacePath('/') + '?planta=' + event.target.value)}>
+          <label>Planta de tratamiento<select value={plant.id} onChange={event => navigate(selectionPath + '?planta=' + event.target.value)}>
             {catalog.plants.filter(item => item.aqueductId === aqueduct.id)
               .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
@@ -63,6 +67,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
         <Routes>
           <Route index element={<Dashboard key={plant.id} scope={scope} suffix={suffix} />} />
           <Route path="historial" element={<History key={plant.id} plantId={plant.id} suffix={suffix} />} />
+          <Route path="informes" element={<ReportsPage key={[identity?.userId, organization.id, plant.id].join('/')} scope={scope} />} />
           <Route path="registro/nuevo" element={<LogFormPage key={plant.id} scope={scope} />} />
           <Route path="registro/:id" element={<RecordPage />} />
           <Route path="registro/:id/corregir" element={<LogFormPage scope={scope} />} />

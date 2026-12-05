@@ -23,3 +23,12 @@ Usa la URL HTTPS estable y dos cuentas de El Frailejón en dispositivos distinto
 - Bloquea la bóveda del segundo dispositivo y abre de nuevo sin conexión. Comprueba que «Tu corrección» y «Versión del servidor» siguen visibles. Reconecta e inicia sesión para resolver. Abre la comparación, cambia el registro desde el primer dispositivo y confirma allí su sincronización. Comprueba que el segundo exige revisar la versión nueva antes de confirmar. Reaplica la intención con motivo, sincroniza y verifica el acuse, la revisión remota y el historial del conflicto. En otros registros de prueba, repite con conservar servidor y corrección manual.
 - Durante una actualización autorizada en el mismo dominio, abre un borrador y espera que se guarde. Al aparecer **Actualizar aplicación**, cancela la primera confirmación y comprueba que conservas el formulario. Acepta después y confirma que recarga y permite recuperar el borrador. Apaga la red y revisa que el historial y la interfaz sigan disponibles.
 - Anota si el teléfono retiene los datos al cerrar y reabrir. Evita borrar almacenamiento o desinstalar mientras queden pendientes. La instalación por sí sola no garantiza retención.
+
+## Informes de operación PTAP
+
+Pendiente en Safari iOS y Chrome Android sobre dispositivos físicos. Prueba tanto el modo demostración como un espacio autenticado con datos ficticios.
+
+- Completa la preparación offline en línea. Activa modo avión antes de abrir **Informes** por primera vez. Selecciona un periodo con registros y abre los PDF y Excel descargados. Recarga sin red y repite. En iOS verifica el destino de los archivos en el flujo de Safari o de la app instalada.
+- Comprueba que los informes mantienen ceros, unidades históricas, notas largas y caracteres del español. Revisa el orden de páginas del PDF, las hojas de Excel y las fechas en Bogotá.
+- En una bóveda, verifica el recuento de excluidos y la marca provisional al incluir pendientes. Inicia un informe extenso y bloquea o cambia de espacio antes de que concluya. Verifica que se descarte la descarga pendiente.
+- Registra tamaño, fechas, tiempos observados y comportamiento al abrir los archivos. Los informes descargados quedan fuera del cifrado de XIE. [Reglas de exportación](reporting.md)

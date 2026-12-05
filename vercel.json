@@ -18,12 +18,13 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/:section(historial|ajustes|registro|acceso)/:path*",
+      "source": "/:section(historial|informes|ajustes|registro|acceso)/:path*",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }
   ],
   "rewrites": [
     { "source": "/historial", "destination": "/index.html" },
+    { "source": "/informes", "destination": "/index.html" },
     { "source": "/ajustes", "destination": "/index.html" },
     { "source": "/registro/:path*", "destination": "/index.html" },
     { "source": "/acceso/:path*", "destination": "/index.html" }

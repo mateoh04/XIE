@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => {
     rejectVariable(keyName, 'usa una clave pública de Supabase.')
   }
   return {
+  worker: { format: 'es' },
   envPrefix: [],
   define: {
     'import.meta.env.VITE_SUPABASE_URL': config ? JSON.stringify(config.url) : 'undefined',
