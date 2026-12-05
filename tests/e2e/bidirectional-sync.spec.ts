@@ -34,7 +34,12 @@ async function edit(page: Page, flow: string, reason: string) {
 }
 
 async function record(page: Page, name: string) {
+  const plant = page.getByLabel('Planta de tratamiento')
+  const expectedPlant = process.env.XIE_TEST_PLANT_C!
+  if (await plant.inputValue() !== expectedPlant) await plant.selectOption(expectedPlant)
+  await expect(plant).toHaveValue(expectedPlant)
   await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Historial', exact: true })).toBeVisible()
   await page.getByLabel('Buscar por responsable o notas').fill(name)
   await page.getByRole('link', { name: new RegExp(name) }).click()
   await expect(page.getByRole('heading', { name: 'Detalle del registro' })).toBeVisible()
@@ -113,6 +118,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     await other.setOffline(false)
     await sync(b)
     await expect(b.getByText('Sincronizado', { exact: true })).toBeVisible({ timeout: 25000 })
+    milestone('mostrar el conflicto antes de bloquear')
     await record(b, name)
     await expect(b.getByText(/Requiere revisión\. La versión local/)).toBeVisible()
     await expect(b.getByText('4,5 L/s').filter({ visible: true })).toBeVisible()
@@ -122,6 +128,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     await b.reload()
     await b.getByLabel('Frase de acceso local').fill(phraseB)
     await b.getByRole('button', { name: 'Desbloquear espacio' }).click()
+    milestone('reabrir y consultar el conflicto en la planta correspondiente')
     await record(b, name)
     await expect(b.getByText(/Requiere revisión\. La versión local/)).toBeVisible()
     await expect(b.getByText('4,5 L/s').filter({ visible: true })).toBeVisible()
