@@ -14,9 +14,13 @@ export default defineConfig(({ mode }) => {
     if (payload && Buffer.from(payload, 'base64url').toString().includes('"service_role"')) {
       throw new Error('Las variables VITE_ no admiten claves service_role.')
     }
+    if (name !== 'VITE_SUPABASE_URL' && name !== 'VITE_SUPABASE_PUBLISHABLE_KEY') {
+      throw new Error('El frontend solo admite las dos variables públicas de Supabase.')
+    }
   }
+  const url = env.VITE_SUPABASE_URL
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
-  if (key?.trim() && !publicSupabaseConfig(env.VITE_SUPABASE_URL, key)) {
+  if ((url?.trim() || key?.trim()) && !publicSupabaseConfig(url, key?.trim() || 'sb_publishable_placeholder')) {
     throw new Error('Configura una URL de Supabase válida y una clave pública.')
   }
   return {

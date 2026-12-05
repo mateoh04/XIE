@@ -58,6 +58,48 @@ test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', asy
   }
 }, 30_000)
 
+test('aprovisiona solo la demo dedicada, sin duplicar ni reactivar membresías', async () => {
+  const pg = new PGlite()
+  try {
+    await pg.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth;
+      create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, email_confirmed_at timestamptz);
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      grant usage on schema auth to authenticated;
+    `)
+    const migrations = 'supabase/migrations/'
+    for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      await pg.exec(await readFile(migrations + name, 'utf8'))
+    }
+    const sql = await readFile('scripts/provision-hosted-demo.sql', 'utf8')
+    await expect(pg.exec(sql)).rejects.toThrow(/no corresponde/)
+    await pg.exec(`rollback;
+      insert into auth.users (email, email_confirmed_at) values
+        ('xie-frailejon-1@example.com', now()), ('xie-frailejon-2@example.com', now()), ('xie-arrayanes-1@example.com', now());
+    `)
+    await pg.exec(sql)
+    await pg.exec(sql)
+    expect((await pg.query(`
+      select (select count(*)::int from public.organizations) as organizations,
+        (select count(*)::int from public.organization_members) as gestores,
+        (select count(*)::int from public.plant_parameters) as parameters
+    `)).rows).toEqual([{ organizations: 2, gestores: 3, parameters: 6 }])
+    await pg.exec(`
+      select set_config('request.jwt.claim.sub', (select id::text from auth.users where email = 'xie-arrayanes-1@example.com'), false);
+      set role authenticated;
+    `)
+    expect((await pg.query('select name from public.organizations')).rows)
+      .toEqual([{ name: 'Acueducto comunitario Los Arrayanes — Demo' }])
+    await pg.exec('reset role; update public.organization_members set active = false')
+    await expect(pg.exec(sql)).rejects.toThrow(/no corresponde/)
+    await pg.exec('rollback')
+    expect((await pg.query('select count(*)::int as active from public.organization_members where active')).rows)
+      .toEqual([{ active: 0 }])
+  } finally { await pg.close() }
+}, 30_000)
+
 test('acepta claves públicas y rechaza claves privilegiadas y orígenes inseguros', () => {
   const origin = 'https://example.invalid'
   const jwt = (role: string) => 'header.' + Buffer.from(JSON.stringify({ role })).toString('base64url') + '.signature'

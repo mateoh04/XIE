@@ -17,15 +17,23 @@ export function StatusProvider({ children }: { children: ReactNode }) {
   const reloadRequested = useRef(false)
   const { needRefresh: [update], updateServiceWorker } = useRegisterSW({
     onRegisterError: () => setWorkerError(true),
-    onNeedReload: () => {
-      if (reloadRequested.current) location.reload()
-      else setUpdateActivated(true)
-    },
+    // Suppress automatic reloads. The native controller event also covers updates
+    // in a tab that installed its first worker during the current visit.
+    onNeedReload: () => {},
   })
 
   useEffect(() => {
     const connectivity = () => setOnline(navigator.onLine)
-    const controller = () => setControlled(Boolean(navigator.serviceWorker?.controller))
+    let previous = navigator.serviceWorker?.controller
+    const controller = () => {
+      const current = navigator.serviceWorker?.controller
+      setControlled(Boolean(current))
+      if (current && previous && current !== previous) {
+        if (reloadRequested.current) location.reload()
+        else setUpdateActivated(true)
+      }
+      previous = current
+    }
     window.addEventListener('online', connectivity)
     window.addEventListener('offline', connectivity)
     navigator.serviceWorker?.addEventListener('controllerchange', controller)

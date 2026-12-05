@@ -48,22 +48,18 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 7. Recarga la página y confirma que el registro corregido, su revisión anterior y el registro creado sin red siguen disponibles. Comprueba las tres operaciones pendientes en Ajustes.
 8. Para comprobar la interfaz móvil, repite el flujo con la vista adaptable de DevTools.
 
+## Entornos de demostración
+
+**Modo demostración** usa el catálogo ficticio incluido y guarda sus registros en IndexedDB. Funciona sin configurar Supabase. Sus datos y pendientes son locales.
+
+**Acceso de organizaciones** usa cuentas ficticias provisionadas por un administrador y un catálogo autorizado por Supabase. La bóveda cifrada permite consultar y editar sin conexión. Con sesión autorizada y la bóveda abierta, XIE sincroniza las operaciones y retira pendientes tras guardar un acuse. Un gestor puede comparar conflictos sin conexión y resolverlos en línea conservando la versión del servidor, reaplicando la intención local o introduciendo una corrección manual. Las intenciones sustituidas quedan archivadas en la bóveda. [Espacio local](docs/local-workspace.md) · [Sincronización](docs/sync-engine.md)
+
+La preparación de un entorno dedicado está en la [guía de despliegue de demostración](docs/deployment-demo.md). Las pruebas de aceptación en teléfonos están en la [lista de verificación móvil](docs/mobile-test-checklist.md). El [backend local](docs/backend.md) y GitHub Actions usan Supabase efímero.
+
 ## Límites
 
-TASK-003.2 habilita la [bitácora autenticada sin conexión](docs/local-workspace.md) mediante una bóveda cifrada por usuario y organización. Los registros se conservan en el dispositivo y los pendientes se retiran al confirmar un acuse del servidor.
-
-TASK-003.1 incorpora el [RPC transaccional PTAP](docs/sync-protocol.md). La bitácora autenticada puede editar sin conexión. La resolución interactiva de conflictos queda pendiente.
-
-La pestaña **Actions** y los **Checks** del PR muestran la regresión de la PWA y las pruebas con un stack Supabase local efímero. El aprovisionamiento de cuentas ficticias y los comandos de reproducción están en la [guía del backend](docs/backend.md).
-
-TASK-002 incorpora el acceso autenticado al catálogo de organizaciones asignadas. Para configurarlo y verificar RLS, consulta [backend multi-organización](docs/backend.md). Los registros locales de demostración se conservan al usar el acceso de organizaciones.
-
-La primera visita y la preparación del service worker requieren conexión. En un despliegue, la PWA requiere HTTPS. Los datos viven en el perfil del navegador y pertenecen al origen usado, incluido el puerto. El navegador puede eliminar almacenamiento local por configuración, presión de espacio o acción del usuario, incluso si se solicita persistencia. La bitácora carece de autenticación, respaldo remoto y sincronización con servidor. Usa exclusivamente datos ficticios. Las revisiones proporcionan trazabilidad funcional local.
+Usa exclusivamente datos ficticios. La primera visita y la instalación del service worker requieren conexión. El alojamiento requiere HTTPS. Los datos locales pertenecen al perfil del navegador y al origen, incluido el puerto. El navegador puede desalojar el almacenamiento. La bóveda avisa al 80 % de su límite de 12 MiB y carece de restauración por respaldo.
 
 Registro interno de XIE. No constituye una certificación de la calidad del agua.
 
 Consulta [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [operación sin conexión y sincronización](docs/offline-sync.md) y [fuentes públicas](docs/sources.md).
-
-TASK-003.3 habilita la [sincronización bidireccional en primer plano](docs/sync-engine.md) para espacios autenticados abiertos.
-
-En el espacio autenticado, un gestor puede comparar conflictos sin conexión y, con una sesión en línea, conservar la versión del servidor, reaplicar la intención local o ingresar una nueva corrección. Las intenciones sustituidas se guardan en el historial cifrado. La bóveda avisa al 80 % de su límite de 12 MiB. Consulta los límites de recuperación en [motor de sincronización](docs/sync-engine.md).
