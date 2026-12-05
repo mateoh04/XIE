@@ -167,6 +167,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Vista previa', exact: true })).toBeVisible()
   await expect(page.getByText(/Operador ficticio protegido A/)).toHaveCount(0)
+  await page.getByRole('link', { name: 'Historial', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Historial', exact: true })).toBeVisible()
   await save(page, 'Operador ficticio protegido B', '6')
   await page.getByRole('link', { name: 'Informes', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Incluir registros pendientes sin conflicto', exact: true }).check()
