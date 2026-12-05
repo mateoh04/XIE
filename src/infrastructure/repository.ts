@@ -19,6 +19,9 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
   expectedParameterSignature?: string
   actorId?: string
 } = {}) {
+  if (typeof input.responsibleName === 'string' && !input.responsibleName.trim()) {
+    throw new StorageFault('FORM_REQUIRED_RESPONSIBLE', 'Completa el campo Responsable.')
+  }
   const data = validate(() => validateLog(input))
   const { correction } = options
   const reason = correction ? correctionReason.safeParse(correction.reason) : undefined
@@ -37,13 +40,13 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     }
     const current = correction ? await database.operationLogs.get(correction.id) : undefined
     if (current && database.protectedSchema && await database.syncConflicts.get(current.id)) {
-      throw new Error('Este registro requiere revisión antes de continuar con las correcciones.')
+      throw new StorageFault('CONFLICT_REVIEW', 'Este registro requiere revisión antes de continuar con las correcciones.')
     }
     if (correction && (!current || current.version !== correction.expectedVersion)) {
-      throw new Error('El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
+      throw new StorageFault('FORM_STALE_REVISION', 'El registro cambió en otra pestaña. Consulta la versión vigente antes de corregirlo.')
     }
     if (current && (current.plantId !== plantId || current.aqueductId !== aqueductId || current.organizationId !== organizationId)) {
-      throw new Error('Una corrección no puede trasladar el registro a otra planta.')
+      throw new StorageFault('CATALOG_MISMATCH', 'Una corrección no puede trasladar el registro a otra planta.')
     }
     const id = current?.id ?? crypto.randomUUID()
     const now = new Date().toISOString()

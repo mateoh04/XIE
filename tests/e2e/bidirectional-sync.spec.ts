@@ -31,8 +31,13 @@ async function provision(page: Page, suffix: 'C' | 'D', passphrase: string) {
 
 async function create(page: Page, name: string, flow: string) {
   await page.getByRole('link', { name: 'Nuevo registro' }).click()
-  await page.getByLabel('Responsable').fill(name)
-  await page.getByLabel('Caudal (L/s)').fill(flow)
+  await expect(page.getByRole('heading', { name: 'Nuevo registro', exact: true })).toBeVisible()
+  const responsible = page.getByLabel('Responsable', { exact: true })
+  const measurement = page.getByLabel('Caudal (L/s)', { exact: true })
+  await responsible.fill(name)
+  await measurement.fill(flow)
+  await expect(responsible).toHaveValue(name)
+  await expect(measurement).toHaveValue(flow)
   await expect(page.getByText('Borrador guardado en este dispositivo', { exact: true })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Guardar registro' }).click()
   await expect(page.getByRole('heading', { name: 'Detalle del registro' })).toBeVisible({ timeout: 15000 }).catch(async error => {

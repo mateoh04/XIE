@@ -1,6 +1,7 @@
 export type CommitKind = 'draft' | 'form' | 'sync' | 'catalog' | 'other'
 type Stage = 'queued' | 'start' | 'memory' | 'snapshot' | 'ciphertext' | 'cas' | 'durable' | 'complete' | 'closed' | 'failed'
-type Code = 'FORM_VALIDATION' | 'CATALOG_MISMATCH' | 'VAULT_STALE' | 'VAULT_LOCKED' | 'VAULT_UNCONFIRMED' |
+type Code = 'FORM_VALIDATION' | 'FORM_REQUIRED_RESPONSIBLE' | 'FORM_STALE_REVISION' | 'CONFLICT_REVIEW' |
+  'CATALOG_MISMATCH' | 'VAULT_STALE' | 'VAULT_LOCKED' | 'VAULT_UNCONFIRMED' |
   'VAULT_CAPACITY' | 'DEXIE_PREMATURE_COMMIT' | 'DEXIE_TRANSACTION_INACTIVE' | 'DEXIE_CONSTRAINT' |
   'DEXIE_ABORT' | 'DEXIE_SUBTRANSACTION' | 'DEXIE_QUOTA' | 'DEXIE_TIMEOUT' | 'DEXIE_BULK' |
   'DEXIE_DATABASE_CLOSED' | 'DATA_CLONE' | 'UNKNOWN'
