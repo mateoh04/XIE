@@ -105,6 +105,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     await Promise.all([context.setOffline(true), other.setOffline(true)])
     await edit(a, '3,5', 'Corrección ganadora ficticia')
     await edit(b, '4,5', 'Intención local ficticia')
+    await b.getByRole('link', { name: 'Historial', exact: true }).click()
     await create(b, independent, '7')
     await context.setOffline(false)
     await sync(a)
