@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useStatus } from '../app/Status'
@@ -115,14 +115,16 @@ function ResolutionForm({ initial, parameters, submit, disabled }: {
   disabled: boolean
 }) {
   const [strategy, setStrategy] = useState<ResolutionStrategy>('server')
+  const strategyId = useId()
   return <form className="card" onSubmit={submit}>
     <fieldset disabled={disabled}>
       <legend>Decisión de resolución</legend>
-      <label>Estrategia<select name="strategy" value={strategy} onChange={event => setStrategy(event.target.value as ResolutionStrategy)}>
+      <label htmlFor={strategyId}>Estrategia</label>
+      <select id={strategyId} name="strategy" value={strategy} onChange={event => setStrategy(event.target.value as ResolutionStrategy)}>
         <option value="server">Conservar versión del servidor</option>
         <option value="reapply">Volver a aplicar mi corrección</option>
         <option value="manual">Introducir una nueva corrección</option>
-      </select></label>
+      </select>
       <p>Tu intención anterior y su borrador se conservarán en el historial cifrado.
         {strategy !== 'server' && ' La nueva corrección quedará pendiente hasta recibir el acuse del servidor.'}</p>
       {strategy === 'manual' && <div className="fields">

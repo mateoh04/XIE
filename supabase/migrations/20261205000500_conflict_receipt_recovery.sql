@@ -36,7 +36,7 @@ begin
   return public.apply_operation_log(request);
 end;
 $$;
-revoke all on function public.recover_operation_log_receipt(jsonb) from public, anon, authenticated;
+revoke all on function public.recover_operation_log_receipt(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.recover_operation_log_receipt(jsonb) to authenticated;
 grant create on schema public to xie_sync_writer;
 alter function public.recover_operation_log_receipt(jsonb) owner to xie_sync_writer;
