@@ -107,6 +107,10 @@ export class SyncCoordinator {
     }
   }
 
+  private commit<T>(write: () => Promise<T>) {
+    return this.vault.commit(write, 'sync')
+  }
+
   private async cycle(manual: boolean): Promise<number | undefined> {
     this.guard()
     await this.vault.assertCurrent()
@@ -136,7 +140,7 @@ export class SyncCoordinator {
       ])
       if (head?.operationId !== operation.operationId || conflict) continue
       if (operation.baseVersion > (recordState?.confirmedVersion ?? 0)) {
-        await this.vault.commit(async () => preserveReview(
+        await this.commit(async () => preserveReview(
           db, await pendingByVersion(db, operation.entityId), 'validation_error', undefined, 'missing_base_acknowledgement'))
         continue
       }
@@ -149,7 +153,7 @@ export class SyncCoordinator {
       const request = await preparePendingOperation(this.vault, operation.operationId).catch(() => undefined)
       this.guard()
       if (!request) {
-        await this.vault.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), 'validation_error'))
+        await this.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), 'validation_error'))
         continue
       }
       let response
@@ -160,7 +164,7 @@ export class SyncCoordinator {
         if (error instanceof SyncFault && error.kind === 'transient') {
           const attempts = operation.attempts + 1
           const dueAt = attempts >= maxAttempts ? pausedUntil : Date.now() + retryDelay(attempts)
-          await this.vault.commit(async () => {
+          await this.commit(async () => {
             await db.outbox.update(operation.operationId, { attempts, lastError: error.message })
             await db.syncRetries.put({ operationId: operation.operationId, entityId: operation.entityId, dueAt, message: error.message })
           })
@@ -168,19 +172,19 @@ export class SyncCoordinator {
           continue
         }
         if (!(error instanceof SyncProtocolError)) throw error
-        await this.vault.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), 'protocol_error'))
+        await this.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), 'protocol_error'))
         continue
       }
       this.guard()
       if (response.status === 'applied' || response.status === 'already_applied') {
-        await this.vault.commit(() => storeAcknowledgement(db, operation, response))
+        await this.commit(() => storeAcknowledgement(db, operation, response))
       } else {
         if (response.status === 'forbidden') await transport.membership()
         this.guard()
         const type = response.status === 'forbidden' ? 'validation_error' : response.status
         const remote = 'serverSnapshot' in response ? response.serverSnapshot ?? undefined : undefined
         const code = 'code' in response ? response.code : 'operation_not_authorized'
-        await this.vault.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote, code))
+        await this.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote, code))
       }
     }
 
@@ -191,10 +195,10 @@ export class SyncCoordinator {
       this.guard()
       if (page.status === 'forbidden') throw new SyncFault('revoked', 'Se requiere verificar el acceso en línea.')
       if (page.status !== 'ok') throw new SyncProtocolError()
-      if (page.changes.length) await this.vault.commit(() => reconcilePage(db, cursor, page))
+      if (page.changes.length) await this.commit(() => reconcilePage(db, cursor, page))
       if (!page.hasMore) {
         const last = (await db.metadata.get(lastSyncKey))?.value
-        if (!last || Date.now() - Date.parse(last) > 60000) await this.vault.commit(() =>
+        if (!last || Date.now() - Date.parse(last) > 60000) await this.commit(() =>
           db.metadata.put({ key: lastSyncKey, value: new Date().toISOString() }))
         return deferred ? 1000 : earliest < pausedUntil ? Math.max(250, earliest - Date.now()) : undefined
       }

@@ -3,6 +3,18 @@ import { expect, test, type Page } from '@playwright/test'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off', actionTimeout: 15000, navigationTimeout: 15000 })
 
+async function collectStorageDiagnostics(page: Page) {
+  await page.addInitScript(() => {
+    const events: Record<string, unknown>[] = []
+    Object.defineProperty(window, 'xieStorageDiagnostics', { value: events })
+    window.addEventListener('xie:storage-diagnostic', event => {
+      const { kind, stage, name, code, cause, ticket, queued, persisted } = (event as CustomEvent).detail
+      events.push({ kind, stage, name, code, cause, ticket, queued, persisted })
+      if (events.length > 32) events.shift()
+    })
+  })
+}
+
 async function provision(page: Page, suffix: 'C' | 'D', passphrase: string) {
   await page.goto('/acceso')
   await page.getByLabel('Correo electrónico').fill(process.env['XIE_TEST_EMAIL_' + suffix]!)
@@ -24,13 +36,11 @@ async function create(page: Page, name: string, flow: string) {
   await expect(page.getByText('Borrador guardado en este dispositivo', { exact: true })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Guardar registro' }).click()
   await expect(page.getByRole('heading', { name: 'Detalle del registro' })).toBeVisible({ timeout: 15000 }).catch(async error => {
-    const alert = (await page.getByRole('alert').allTextContents()).join(' ')
-    const category = /otra pestaña|no está vigente/i.test(alert) ? 'revision de boveda'
-      : /catálogo|configuración|parámetro/i.test(alert) ? 'catalogo'
-        : /espacio suficiente|almacenamiento/i.test(alert) ? 'persistencia'
-          : /verificar el acceso/i.test(alert) ? 'acceso local'
-            : alert ? 'otro error de guardado' : 'sin alerta'
-    test.info().annotations.push({ type: 'sync-checkpoint', description: 'guardar registro independiente: ' + category })
+    const report = await page.evaluate(() => ({
+      displayed: document.querySelector('[data-storage-error]')?.getAttribute('data-storage-error'),
+      events: (window as Window & { xieStorageDiagnostics?: unknown[] }).xieStorageDiagnostics?.slice(-24),
+    })).catch(() => undefined)
+    test.info().annotations.push({ type: 'sync-checkpoint', description: 'guardar registro: ' + JSON.stringify(report) })
     throw error
   })
 }
@@ -67,6 +77,7 @@ test('dos gestores reciben registros reales, recuperan acuses y conservan correc
     hasTouch: testInfo.project.use.hasTouch, userAgent: testInfo.project.use.userAgent,
   })
   const b = await other.newPage()
+  await Promise.all([collectStorageDiagnostics(a), collectStorageDiagnostics(b)])
   const name = 'Operación ficticia ' + crypto.randomUUID()
   const independent = 'Independiente ficticio ' + crypto.randomUUID()
   const passphrase = () => 'Frase de integración ' + crypto.randomUUID()

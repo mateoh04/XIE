@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test'
+
+test('guarda un registro independiente mientras otras escrituras duplican la actividad de la bóveda', async ({ page }) => {
+  await page.goto('/tests/browser-storage/vault.html')
+  const result = await page.evaluate(async () => {
+    const vault = await import('/src/infrastructure/vault.ts' as string) as typeof import('../../src/infrastructure/vault')
+    const repo = await import('/src/infrastructure/repository.ts' as string) as typeof import('../../src/infrastructure/repository')
+    const reconciliation = await import('/src/infrastructure/sync-reconciliation.ts' as string) as typeof import('../../src/infrastructure/sync-reconciliation')
+    const diagnostics = await import('/src/infrastructure/storage-diagnostics.ts' as string) as typeof import('../../src/infrastructure/storage-diagnostics')
+    const events: unknown[] = []
+    window.addEventListener('xie:storage-diagnostic', event => events.push((event as CustomEvent).detail))
+    const userId = crypto.randomUUID()
+    const organizationId = crypto.randomUUID()
+    const aqueductId = crypto.randomUUID()
+    const plantId = crypto.randomUUID()
+    const parameterId = crypto.randomUUID()
+    const scope = { userId, organizationId }
+    const phrase = 'Frase ficticia temporal ' + crypto.randomUUID()
+    const workspace = await vault.provision(scope, {
+      verifiedAt: Date.now(), organization: { id: organizationId, name: 'Demo', isDemo: false },
+      aqueducts: [{ id: aqueductId, organizationId, location: '', name: 'Demo' }],
+      plants: [{ id: plantId, aqueductId, name: 'Demo' }],
+      parameters: [{ id: parameterId, plantId, code: 'flow', label: 'Caudal', unit: 'L/s',
+        required: true, active: true, version: 1, displayOrder: 0 }],
+    }, phrase, 7, 10)
+    const db = workspace.database
+    const input = { organizationId, aqueductId, plantId, date: '2026-01-02', time: '10:00',
+      responsibleName: 'Fixture', notes: '', maintenanceDescription: '', readings: { [parameterId]: { value: '7' } },
+    }
+    try {
+      const previous = await workspace.commit(() => repo.saveLog(db, input, { actorId: userId }), 'form')
+      const draft = { id: 'independent', input, reason: '', parameterSignature: '',
+        writeId: crypto.randomUUID() }
+      await workspace.commit(() => db.drafts.put(draft), 'draft')
+      const sync = workspace.commit(async () => {
+        await reconciliation.preserveReview(db, await reconciliation.pendingByVersion(db, previous.id), 'conflict')
+        await db.metadata.put({ key: reconciliation.cursorKey, value: '1' })
+      }, 'sync')
+      const form = workspace.commit(() => repo.saveLog(db, input, {
+        actorId: userId, draft: { id: draft.id, writeId: draft.writeId },
+      }), 'form')
+      await Promise.all([repo.getRecord(previous.id, db), sync, form])
+      workspace.close()
+      const reopened = await vault.unlock(scope, phrase)
+      const state = {
+        logs: await reopened.database.operationLogs.count(), outbox: await reopened.database.outbox.count(),
+        conflicts: await reopened.database.syncConflicts.count(), drafts: await reopened.database.drafts.count(),
+        cursor: (await reopened.database.metadata.get(reconciliation.cursorKey))?.value,
+      }
+      reopened.close()
+      return { state }
+    } catch (error) {
+      workspace.close()
+      return { diagnostic: diagnostics.classifyStorageError(error), events }
+    }
+  })
+  expect(result).toEqual({ state: { logs: 2, outbox: 2, conflicts: 1, drafts: 0, cursor: '1' } })
+})

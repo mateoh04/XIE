@@ -3,13 +3,14 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { z } from 'zod'
 import type { Aqueduct, Organization, Parameter, Plant } from '../domain/models'
 import { XieDatabase } from './database'
+import { classifyStorageError, StorageFault, storageEvent, type CommitKind } from './storage-diagnostics'
 
 export interface VaultScope { userId: string; organizationId: string }
 export interface Catalog { organization: Organization; aqueducts: Aqueduct[]; plants: Plant[]; parameters: Parameter[]; verifiedAt: number }
 export interface Workspace {
   database: XieDatabase
   scope?: VaultScope
-  commit<T>(write: () => Promise<T>): Promise<T>
+  commit<T>(write: () => Promise<T>, kind?: CommitKind): Promise<T>
 }
 export interface VaultPolicy { verifiedAt: number; expiresAt: number; inactivityMinutes: number }
 type Rows = Record<string, unknown[]>
@@ -139,6 +140,8 @@ export class ActiveVault implements Workspace {
   private readonly salt: Envelope['salt']
   private revision: number
   private readonly id: string
+  private nextTicket = 0
+  private pendingCommits = 0
 
   constructor(readonly database: XieDatabase, readonly scope: VaultScope, envelope: Envelope,
     key: CryptoKey, public policy: VaultPolicy) {
@@ -149,6 +152,7 @@ export class ActiveVault implements Workspace {
   }
 
   close() {
+    storageEvent({ kind: 'lifecycle', stage: 'closed', queued: this.pendingCommits })
     this.key = undefined
     this.database.close({ disableAutoOpen: true })
   }
@@ -164,54 +168,74 @@ export class ActiveVault implements Workspace {
     })
     if (!valid) {
       this.close()
-      throw new Error('La copia del espacio ya no está vigente. Vuelve a abrirla para sincronizar.')
+      throw new StorageFault('VAULT_STALE', 'La copia del espacio ya no está vigente. Vuelve a abrirla para sincronizar.')
     }
   }
 
-  async commit<T>(write: () => Promise<T>, policy = this.policy, renewing = false): Promise<T> {
-    if (!this.key || (!renewing && !this.isUsable())) throw new Error(offlineError)
+  commit<T>(write: () => Promise<T>, kind: CommitKind = 'other'): Promise<T> {
+    return this.persist(write, kind)
+  }
+
+  private async persist<T>(write: () => Promise<T>, kind: CommitKind, renewal?: VaultPolicy): Promise<T> {
+    const ticket = ++this.nextTicket
+    this.pendingCommits++
+    const event = (stage: Parameters<typeof storageEvent>[0]['stage'], error?: unknown) =>
+      storageEvent({ kind, stage, ticket, queued: this.pendingCommits, persisted }, error)
     let persisted = false
+    event('queued')
     try {
       return await this.database.transaction('rw', this.database.tables, async () => {
+        event('start')
         const key = this.key
-        if (!key || (!renewing && !this.isUsable())) throw new Error(offlineError)
+        if (!key || (!renewal && !this.isUsable())) throw new StorageFault('VAULT_LOCKED', offlineError)
+        const policy = renewal ?? this.policy
         const result = await write()
+        event('memory')
         const payload = await snapshot(this.database, policy)
+        event('snapshot')
         const expected = this.revision
         await Dexie.waitFor(Dexie.ignoreTransaction(async () => {
           const row = await encrypt({
             userId: this.scope.userId, organizationId: this.scope.organizationId,
             id: this.id, format: 2, revision: expected + 1, salt: this.salt,
           }, payload, key)
+          event('ciphertext')
           await vaultDatabase.transaction('rw', vaultDatabase.vaults, async () => {
             const current = await vaultDatabase.vaults.get(this.id)
-            if (!this.key || (!renewing && !this.isUsable())) throw new Error(offlineError)
+            event('cas')
+            if (!this.key || (!renewal && !this.isUsable())) throw new StorageFault('VAULT_LOCKED', offlineError)
             if (!current || current.revision !== expected) {
-              throw new Error('Otra pestaña cambió la bóveda. Bloquea y vuelve a abrir este espacio.')
+              throw new StorageFault('VAULT_STALE', 'Otra pestaña cambió la bóveda. Bloquea y vuelve a abrir este espacio.')
             }
-            if (current.blocked && (!renewing || policy.verifiedAt <= (current.blockedAt ?? 0))) throw new Error(offlineError)
+            if (current.blocked && (!renewal || policy.verifiedAt <= (current.blockedAt ?? 0))) {
+              throw new StorageFault('VAULT_LOCKED', offlineError)
+            }
             await vaultDatabase.vaults.put(row)
           })
           persisted = true
+          event('durable')
         }))
         this.revision = expected + 1
         this.policy = policy
         return result
-      })
+      }).then(result => { event('complete'); return result })
     } catch (error) {
+      event('failed', error)
       if (persisted) {
         this.close()
-        throw new Error('Se guardó la bóveda, pero no se pudo confirmar su vista en memoria. Vuelve a abrirla.')
+        throw new StorageFault('VAULT_UNCONFIRMED', 'Se guardó la bóveda, pero no se pudo confirmar su vista en memoria. Vuelve a abrirla.', error)
       }
-      if (error instanceof Error && error.name === 'QuotaExceededError') {
-        throw new Error('No hay espacio suficiente. Se conservó el último estado cifrado.')
+      if (classifyStorageError(error).code === 'DEXIE_QUOTA') {
+        throw new StorageFault('DEXIE_QUOTA', 'No hay espacio suficiente. Se conservó el último estado cifrado.', error)
       }
       throw error
+    } finally {
+      this.pendingCommits--
     }
   }
 
   renew(catalog: Catalog, days: number, minutes: number) {
-    return this.commit(() => writeCatalog(this.database, catalog, this.scope), newPolicy(days, minutes, catalog.verifiedAt), true)
+    return this.persist(() => writeCatalog(this.database, catalog, this.scope), 'catalog', newPolicy(days, minutes, catalog.verifiedAt))
   }
 
   async refreshCatalog(catalog: Catalog) {
@@ -224,7 +248,7 @@ export class ActiveVault implements Workspace {
     await this.commit(async () => {
       await writeCatalog(this.database, catalog, this.scope)
       await this.database.metadata.put({ key: 'sync:catalog', value: candidate })
-    })
+    }, 'catalog')
   }
 }
 
