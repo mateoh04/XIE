@@ -4,6 +4,7 @@ import type { Aggregate } from '../domain/models'
 import { formatTime } from '../domain/time'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { getRecord } from '../infrastructure/repository'
+import type { ConflictArchive } from '../infrastructure/sync-state'
 
 export function RecordValues({ log, measurements }: Aggregate) {
   return <>
@@ -22,6 +23,20 @@ export function RecordValues({ log, measurements }: Aggregate) {
   </>
 }
 
+export function ConflictHistory({ archive }: { archive: ConflictArchive[] }) {
+  if (!archive.length) return null
+  return <section className="card"><h2>Historial de conflictos</h2>
+    {[...archive].reverse().map(item => <details key={item.id}>
+      <summary>{formatTime(item.resolvedAt)} · {item.strategy === 'server' ? 'Versión del servidor conservada'
+        : item.strategy === 'reapply' ? 'Corrección reaplicada' : 'Nueva corrección'}</summary>
+      <p>{item.reason}</p>
+      <h3>Intención local archivada</h3><RecordValues {...item.conflict.local} />
+      <p>{item.supersededIds.length} operaciones sustituidas.</p>
+      {item.draft && <p>Se conservó el borrador anterior.</p>}
+    </details>)}
+  </section>
+}
+
 export function RecordPage() {
   const { database: db } = useWorkspace()
   const path = useWorkspacePath()
@@ -33,7 +48,8 @@ export function RecordPage() {
     const [organization, aqueduct, plant] = await Promise.all([
       db.organizations.get(log.organizationId), db.aqueducts.get(log.aqueductId), db.plants.get(log.plantId),
     ])
-    return { ...result, organization, aqueduct, plant }
+    const archive = db.protectedSchema ? await db.syncConflictArchive.where('entityId').equals(id).sortBy('resolvedAt') : []
+    return { ...result, organization, aqueduct, plant, archive }
   }, [id, db])
   if (record === undefined) return <p role="status">Cargando registro…</p>
   if (!record) return <p role="alert">Registro no encontrado.</p>
@@ -47,6 +63,7 @@ export function RecordPage() {
       {record.pending > 0 && <p>Pendiente de sincronización</p>}
       {record.synchronized && <p>Sincronizado</p>}
       {record.review && <p role="status">Requiere revisión. La versión local y los pendientes se conservaron.</p>}
+      {record.review && <Link to={path('/registro/' + id + '/conflicto') + suffix}>Revisar conflicto</Link>}
       {record.review?.type === 'configuration_conflict' && <p>La configuración del parámetro cambió en el servidor.</p>}
       {record.review?.code === 'not_found' && <p>El registro base no está disponible en el servidor.</p>}
       {record.review?.type === 'validation_error' && <p>El servidor no pudo validar la operación. Conserva esta copia para revisión.</p>}
@@ -58,6 +75,7 @@ export function RecordPage() {
       </dl>
       <RecordValues {...record} />
     </section>
+    <ConflictHistory archive={record.archive} />
     {record.review?.remote && <section className="card">
       <h2>Versión del servidor</h2>
       <p>Versión {record.review.remote.log.version}</p>

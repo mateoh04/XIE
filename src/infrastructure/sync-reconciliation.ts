@@ -6,7 +6,7 @@ import type { XieDatabase } from './database'
 export const cursorKey = 'sync:cursor'
 export const lastSyncKey = 'sync:last-success'
 
-function localAggregate(source: JournalSnapshot): Aggregate {
+export function localAggregate(source: JournalSnapshot): Aggregate {
   return {
     log: { ...source.log, seeded: false },
     measurements: source.measurements.map(item => ({
@@ -31,7 +31,7 @@ export async function preserveReview(db: XieDatabase, pending: OutboxOperation[]
   const revisions = (await db.logRevisions.where('logId').equals(entityId).toArray())
     .filter(revision => versions.has(revision.version))
   await db.syncConflicts.put({
-    entityId, type: prior?.type ?? type, detectedAt: prior?.detectedAt ?? new Date().toISOString(),
+    id: prior?.id ?? crypto.randomUUID(), entityId, type: prior?.type ?? type, detectedAt: prior?.detectedAt ?? new Date().toISOString(),
     code: prior?.code ?? code,
     local: pending[pending.length - 1].payload, revisions, pendingIds: pending.map(item => item.operationId),
     remote: shadow, remoteVersion: shadow?.log.version,

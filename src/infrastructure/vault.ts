@@ -14,11 +14,11 @@ export interface Workspace {
 }
 export interface VaultPolicy { verifiedAt: number; expiresAt: number; inactivityMinutes: number }
 type Rows = Record<string, unknown[]>
-interface Payload { schema: 1 | 2; policy: VaultPolicy; rows: Rows }
+interface Payload { schema: 1 | 2 | 3; policy: VaultPolicy; rows: Rows }
 
 interface Envelope extends VaultScope {
   id: string
-  format: 1 | 2
+  format: 1 | 2 | 3
   revision: number
   salt: Uint8Array<ArrayBuffer>
   nonce: Uint8Array<ArrayBuffer>
@@ -30,7 +30,7 @@ interface Envelope extends VaultScope {
 const iterations = 600_000
 export const defaultOfflineDays = 7
 export const defaultInactivityMinutes = 10
-const maxBytes = 12 * 1024 * 1024
+export const maxBytes = 12 * 1024 * 1024
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const validScope = z.object({ userId: z.uuid(), organizationId: z.uuid() })
@@ -54,7 +54,7 @@ const vaultDatabase = new VaultDatabase()
 
 function validateEnvelope(row: Envelope, scope: VaultScope) {
   if (row.id !== scopeKey(scope) || row.userId !== scope.userId || row.organizationId !== scope.organizationId ||
-      (row.format !== 1 && row.format !== 2) || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+      (![1, 2, 3].includes(row.format)) || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
       row.salt?.byteLength !== 16 || row.nonce?.byteLength !== 12 ||
       !(row.ciphertext instanceof ArrayBuffer) || row.ciphertext.byteLength > maxBytes + 16) {
     throw new Error('La bóveda tiene un formato incompatible o está dañada. Se conservó el archivo cifrado.')
@@ -74,7 +74,7 @@ async function derive(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
 
 async function encrypt(row: Omit<Envelope, 'nonce' | 'ciphertext'>, payload: Payload, key: CryptoKey): Promise<Envelope> {
   const bytes = encoder.encode(JSON.stringify(payload))
-  if (bytes.byteLength > maxBytes) throw new Error('La bóveda alcanzó su límite local. Se conservó el último estado guardado.')
+  if (bytes.byteLength > maxBytes) throw new StorageFault('VAULT_CAPACITY', 'La bóveda alcanzó su límite local. Se conservó el último estado guardado.')
   const nonce = crypto.getRandomValues(new Uint8Array(12))
   try {
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: aad(row) }, key, bytes)
@@ -90,13 +90,13 @@ async function decrypt(row: Envelope, key: CryptoKey, database: XieDatabase): Pr
     throw new Error('La frase de acceso es incorrecta o el contenido cifrado está dañado.')
   }
   try {
-    const value = z.object({ schema: z.union([z.literal(1), z.literal(2)]), policy: allowedTime, rows: z.record(z.string(), z.array(z.unknown())) })
+    const value = z.object({ schema: z.union([z.literal(1), z.literal(2), z.literal(3)]), policy: allowedTime, rows: z.record(z.string(), z.array(z.unknown())) })
       .parse(JSON.parse(decoder.decode(bytes)))
-    const tables = database.tables.filter(table => value.schema === 2 || !table.name.startsWith('sync'))
+    const tables = database.tables.filter(table => value.schema === 3 || (value.schema === 2 ? table.name !== 'syncConflictArchive' : !table.name.startsWith('sync')))
     if (value.schema !== row.format || Object.keys(value.rows).length !== tables.length ||
         tables.some(table => !Array.isArray(value.rows[table.name]))) throw new Error('Tablas incompatibles')
-    // Format 1 used these exact base tables. The authenticated schema adds empty synchronization stores.
-    if (value.schema === 1) for (const table of database.tables.filter(item => item.name.startsWith('sync'))) value.rows[table.name] = []
+    // Authenticate the original format before initializing its missing tables.
+    for (const table of database.tables) if (!tables.includes(table)) value.rows[table.name] = []
     return value
   } catch {
     throw new Error('La versión de los datos protegidos es incompatible o está dañada. Se conservó la bóveda.')
@@ -109,7 +109,7 @@ function memoryDatabase() {
 
 async function snapshot(database: XieDatabase, policy: VaultPolicy): Promise<Payload> {
   const tableRows = await Promise.all(database.tables.map(async table => [table.name, await table.toArray()] as const))
-  return { schema: 2, policy, rows: Object.fromEntries(tableRows) }
+  return { schema: 3, policy, rows: Object.fromEntries(tableRows) }
 }
 
 async function writeCatalog(database: XieDatabase, catalog: Catalog, scope: VaultScope) {
@@ -139,6 +139,8 @@ export class ActiveVault implements Workspace {
   private key?: CryptoKey
   private readonly salt: Envelope['salt']
   private revision: number
+  private bytes: number
+  get persistedBytes() { return this.bytes }
   private readonly id: string
   private nextTicket = 0
   private pendingCommits = 0
@@ -148,6 +150,7 @@ export class ActiveVault implements Workspace {
     this.key = key
     this.salt = envelope.salt
     this.revision = envelope.revision
+    this.bytes = envelope.ciphertext.byteLength - 16
     this.id = envelope.id
   }
 
@@ -197,7 +200,7 @@ export class ActiveVault implements Workspace {
         await Dexie.waitFor(Dexie.ignoreTransaction(async () => {
           const row = await encrypt({
             userId: this.scope.userId, organizationId: this.scope.organizationId,
-            id: this.id, format: 2, revision: expected + 1, salt: this.salt,
+            id: this.id, format: 3, revision: expected + 1, salt: this.salt,
           }, payload, key)
           event('ciphertext')
           await vaultDatabase.transaction('rw', vaultDatabase.vaults, async () => {
@@ -212,6 +215,7 @@ export class ActiveVault implements Workspace {
             }
             await vaultDatabase.vaults.put(row)
           })
+          this.bytes = row.ciphertext.byteLength - 16
           persisted = true
           event('durable')
         }))
@@ -261,7 +265,7 @@ export async function provision(scope: VaultScope, catalog: Catalog, passphrase:
     await database.transaction('rw', database.tables, () => writeCatalog(database, catalog, scope))
     const salt = crypto.getRandomValues(new Uint8Array(16))
     const key = await derive(passphrase, salt)
-    const row = await encrypt({ ...scope, id: scopeKey(scope), format: 2, revision: 1, salt }, await snapshot(database, policy), key)
+    const row = await encrypt({ ...scope, id: scopeKey(scope), format: 3, revision: 1, salt }, await snapshot(database, policy), key)
     try {
       await vaultDatabase.vaults.add(row)
     } catch (error) {

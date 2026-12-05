@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useStatus } from '../app/Status'
 import { SyncCoordinator, type CoordinatorState } from '../infrastructure/sync-coordinator'
 import { lastSyncKey } from '../infrastructure/sync-reconciliation'
-import type { ActiveVault } from '../infrastructure/vault'
+import { maxBytes, type ActiveVault } from '../infrastructure/vault'
 import { formatTime } from '../domain/time'
 
 export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
@@ -11,6 +11,7 @@ export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
 }) {
   const { online } = useStatus()
   const [status, setStatus] = useState<CoordinatorState>({ status: 'idle' })
+  const [bytes, setBytes] = useState(vault.persistedBytes)
   const coordinator = useRef<SyncCoordinator | undefined>(undefined)
   const db = vault.database
   const summary = useLiveQuery(async () => {
@@ -20,6 +21,11 @@ export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
     return { pending: keys.length, signature: keys.join('/'), blocked, last: last?.value, retries }
   }, [db])
   const signature = summary?.signature
+  useEffect(() => {
+    const update = () => setBytes(vault.persistedBytes)
+    window.addEventListener('xie:storage-diagnostic', update)
+    return () => window.removeEventListener('xie:storage-diagnostic', update)
+  }, [vault])
   useEffect(() => {
     if (!online || userId !== vault.scope.userId) return
     const instance = new SyncCoordinator(vault, setStatus, onRevoked)
@@ -45,6 +51,7 @@ export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
   }, [signature])
 
   const authorized = userId === vault.scope.userId
+  const usage = bytes / maxBytes
   return <section aria-label="Sincronización" className="sync-status">
     <p role="status">
       {!authorized ? 'Inicia sesión para sincronizar.' : !online ? 'Sin conexión. Los cambios permanecen en este dispositivo.'
@@ -53,6 +60,9 @@ export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
     {summary && <p>{summary.pending} pendientes · {summary.blocked} requieren revisión
       {summary.retries > 0 && ' · Hay operaciones que esperan reintento'}
       {summary.last && ' · Última consulta confirmada: ' + formatTime(summary.last)}</p>}
+    <p>Capacidad de la bóveda: {Math.round(usage * 100)} % del límite local de 12 MiB.
+      La cuota de almacenamiento del navegador es independiente.</p>
+    {usage >= 0.8 && <p role="status">La bóveda se acerca a su límite. Los datos guardados se conservan.</p>}
     {!authorized || status.status === 'session' ? <button onClick={onSignIn} disabled={!online}>Iniciar sesión para sincronizar</button> :
       <button disabled={!online || status.status === 'syncing'} onClick={() => coordinator.current?.trigger(true)}>Sincronizar ahora</button>}
   </section>

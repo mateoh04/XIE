@@ -65,3 +65,5 @@ Registro interno de XIE. No constituye una certificación de la calidad del agua
 Consulta [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [operación sin conexión y sincronización](docs/offline-sync.md) y [fuentes públicas](docs/sources.md).
 
 TASK-003.3 habilita la [sincronización bidireccional en primer plano](docs/sync-engine.md) para espacios autenticados abiertos.
+
+En el espacio autenticado, un gestor puede comparar conflictos sin conexión y, con una sesión en línea, conservar la versión del servidor, reaplicar la intención local o ingresar una nueva corrección. Las intenciones sustituidas se guardan en el historial cifrado. La bóveda avisa al 80 % de su límite de 12 MiB. Consulta los límites de recuperación en [motor de sincronización](docs/sync-engine.md).

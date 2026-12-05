@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test'
 
+test('la estrategia de resolución tiene una etiqueta exacta independiente de sus opciones', async ({ page }) => {
+  await page.goto('/tests/browser-storage/vault.html')
+  await page.evaluate(async () => {
+    const fixture = await import('/tests/browser-storage/workspace.tsx' as string) as typeof import('./workspace')
+    await fixture.startWorkspace(true)
+  })
+  await page.getByRole('link', { name: 'Revisar conflicto', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Resolver conflicto', exact: true })).toBeVisible()
+  const strategy = page.getByLabel('Estrategia', { exact: true })
+  await expect(strategy).toBeVisible()
+  await strategy.selectOption('manual')
+  await expect(page.getByLabel('Responsable', { exact: true })).toBeVisible()
+})
+
 test('reproduce el selector ambiguo de Responsable y guarda tras llenar el formulario correcto', async ({ page, context }) => {
   await page.goto('/tests/browser-storage/vault.html')
   await page.evaluate(async () => {

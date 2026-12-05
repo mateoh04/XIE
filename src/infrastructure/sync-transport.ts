@@ -54,6 +54,14 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
       checkError(result)
       return parsePush(result.data, request)
     },
+    async recoverReceipt(request: ApplyOperationLogRequest) {
+      const result = await client.rpc('recover_operation_log_receipt', { request }).abortSignal(deadline())
+      checkError(result)
+      if (JSON.stringify(result.data) === '{"status":"no_receipt"}') return undefined
+      const response = parsePush(result.data, request)
+      if (response.status === 'already_applied') return response
+      throw new SyncProtocolError()
+    },
     async pull(after: string, limit: number) {
       const result = await client.rpc('pull_operation_log_changes', {
         organization: scope.organizationId, cursor_position: after, page_size: limit,

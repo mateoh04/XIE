@@ -18,3 +18,5 @@ El formato 1 usa AES-GCM de 256 bits con nonce aleatorio de 96 bits por cifrado 
 ## Sincronización de TASK-003.3
 
 La sincronización exige una sesión remota de la misma cuenta y verifica la membresía. Los acuses, el cursor y los conflictos quedan cifrados en la bóveda. [Autorización](sync-engine.md)
+
+La confirmación de conflictos requiere sesión del mismo gestor, membresía activa y una comparación vigente. El RPC de recuperación verifica el ámbito, el autor y la huella de la solicitud antes de devolver el acuse existente. La intención sustituida permanece en el archivo cifrado junto con sus pendientes originales. La resolución usa control optimista en el servidor y mantiene la nueva intención si otro dispositivo gana la carrera. No se incluyen exportación, recuperación de una bóveda perdida ni sincronización en segundo plano.
