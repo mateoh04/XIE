@@ -1,6 +1,72 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import ExcelJS from 'exceljs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { pdfContent } from '../pdf-content'
+
+async function demoCounts(page: Page) {
+  return page.evaluate(async () => {
+    const open = indexedDB.open('xie')
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    try {
+      const names = ['operationLogs', 'measurements', 'logRevisions', 'outbox']
+      const tx = db.transaction(names)
+      return await Promise.all(names.map(name => new Promise<number>((resolve, reject) => {
+        const request = tx.objectStore(name).count()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })))
+    } finally { db.close() }
+  })
+}
+
+test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async ({ page, context }, testInfo) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  const counts = await demoCounts(page)
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Informes', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Últimos 7 días', exact: true }).click()
+  const pdfButton = page.getByRole('button', { name: 'Exportar PDF', exact: true })
+  const excelButton = page.getByRole('button', { name: 'Exportar Excel', exact: true })
+  await expect(pdfButton).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async name =>
+    (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname)))).flat())
+  for (const name of ['export.worker', 'export-pdf', 'export-excel']) expect(cached.some(url => url.includes(name))).toBe(true)
+  const pdf = await Promise.all([page.waitForEvent('download'), pdfButton.click()]).then(([download]) => download)
+  expect(pdf.suggestedFilename()).toMatch(/_DEMO\.pdf$/)
+  const pdfPath = testInfo.outputPath('XIE_informe_demo.pdf')
+  await pdf.saveAs(pdfPath)
+  const pdfBytes = await readFile(pdfPath)
+  expect(pdfBytes.toString('latin1')).toMatch(/^%PDF-[\s\S]*%%EOF/)
+  expect(pdfContent(pdfBytes)).toContain('Caudal')
+
+  const excel = await Promise.all([page.waitForEvent('download'), excelButton.click()]).then(([download]) => download)
+  expect(excel.suggestedFilename()).toMatch(/_DEMO\.xlsx$/)
+  const excelPath = testInfo.outputPath('XIE_informe_demo.xlsx')
+  await excel.saveAs(excelPath)
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.readFile(excelPath)
+  expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(['Resumen', 'Registros', 'Mediciones', 'Estadísticas'])
+  expect(workbook.getWorksheet('Mediciones')!.getCell('E2').type).toBe(ExcelJS.ValueType.Number)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: testInfo.outputPath('XIE_informes_offline.png'), fullPage: true })
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Últimos 7 días', exact: true }).click()
+  const second = await Promise.all([page.waitForEvent('download'), excelButton.click()]).then(([download]) => download)
+  const reopened = new ExcelJS.Workbook()
+  await reopened.xlsx.readFile((await second.path())!)
+  expect(reopened.getWorksheet('Registros')!.rowCount).toBe(workbook.getWorksheet('Registros')!.rowCount)
+  expect(await demoCounts(page)).toEqual(counts)
+})
 
 test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request }) => {
   const manifest = await request.get('/manifest.webmanifest')

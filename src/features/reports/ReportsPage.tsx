@@ -1,0 +1,151 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Download } from 'lucide-react'
+import { useWorkspace } from '../../app/WorkspaceContext'
+import type { Scope } from '../../domain/models'
+import { reportFilename, reportPeriod, reportScope, reportShortcuts, reportStatus } from '../../domain/operation-report'
+import { formatTime } from '../../domain/time'
+import { readOperationReport, reportWorkspaceAvailable } from '../../infrastructure/report-repository'
+
+const types = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+const number = new Intl.NumberFormat('es-CO', { maximumSignificantDigits: 12 })
+
+export function ReportsPage({ scope }: { scope: Scope }) {
+  const workspace = useWorkspace()
+  const [period, setPeriod] = useState(() => reportPeriod('month'))
+  const [includePending, setIncludePending] = useState(false)
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState('')
+  const { organizationId, aqueductId, plantId } = scope
+  const request = useRef<{ worker?: Worker } | null>(null)
+  useLayoutEffect(() => () => {
+    request.current?.worker?.terminate()
+    request.current = null
+  }, [workspace, organizationId, plantId])
+  const query = [period.from, period.to, includePending].join('/')
+  const result = useLiveQuery(async () => {
+    try {
+      const model = await readOperationReport(workspace, { organizationId, aqueductId, plantId }, period, includePending)
+      return { query, model }
+    } catch (failure) {
+      return { query, error: failure instanceof Error ? failure.message : 'No fue posible consultar los registros locales.' }
+    }
+  }, [workspace, organizationId, aqueductId, plantId, period, includePending])
+  const current = result?.query === query ? result : undefined
+  const model = current?.model
+
+  async function exportReport(format: keyof typeof types) {
+    if (!model?.records.length || request.current) return
+    const task: { worker?: Worker } = {}
+    request.current = task
+    setError('')
+    setWorking(true)
+    const active = () => request.current === task && reportWorkspaceAvailable(workspace, organizationId)
+    const finish = (message?: string) => {
+      task.worker?.terminate()
+      if (request.current !== task) return
+      request.current = null
+      setWorking(false)
+      if (message) setError(message)
+    }
+    try {
+      const snapshot = await readOperationReport(workspace, scope, period, includePending)
+      if (!active()) { finish(); return }
+      if (!snapshot.records.length) { finish('Ya no hay registros disponibles para exportar.'); return }
+      const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' })
+      task.worker = worker
+      const failed = () => finish('No se pudo generar el archivo. Verifica la preparación sin conexión o reduce el periodo.')
+      worker.onerror = failed
+      worker.onmessageerror = failed
+      worker.onmessage = (event: MessageEvent<ArrayBuffer | null>) => {
+        if (!active()) { finish(); return }
+        if (!(event.data instanceof ArrayBuffer) || !event.data.byteLength) {
+          finish('No se pudo generar el archivo. Intenta con un periodo más corto.')
+          return
+        }
+        try {
+          const url = URL.createObjectURL(new Blob([event.data], { type: types[format] }))
+          try {
+            const link = document.createElement('a')
+            link.href = url
+            link.download = reportFilename(snapshot, format)
+            document.body.append(link)
+            try { link.click() } finally { link.remove() }
+          } finally {
+            // Safari may start reading the download asynchronously.
+            window.setTimeout(() => URL.revokeObjectURL(url), 15_000)
+          }
+          finish()
+        } catch {
+          finish('No se pudo preparar la descarga en este navegador.')
+        }
+      }
+      worker.postMessage({ report: snapshot, format })
+    } catch (failure) {
+      finish(failure instanceof Error ? failure.message : 'No fue posible preparar el informe.')
+    }
+  }
+
+  return <>
+    <h1>Informes</h1>
+    <fieldset className="card report-filters" disabled={working}>
+      <legend>Periodo de operación</legend>
+      <div className="actions">
+        {Object.entries(reportShortcuts).map(([key, label]) =>
+          <button type="button" key={key} onClick={() => setPeriod(reportPeriod(key as keyof typeof reportShortcuts))}>{label}</button>)}
+      </div>
+      <div className="fields">
+        <label>Fecha inicial<input type="date" value={period.from} onChange={event => setPeriod({ ...period, from: event.target.value })} /></label>
+        <label>Fecha final<input type="date" value={period.to} onChange={event => setPeriod({ ...period, to: event.target.value })} /></label>
+      </div>
+      {workspace.scope && <label className="report-pending"><input type="checkbox" checked={includePending}
+        onChange={event => setIncludePending(event.target.checked)} /> Incluir registros pendientes sin conflicto</label>}
+    </fieldset>
+    {current?.error && <p className="error" role="alert">{current.error}</p>}
+    {!current && <p role="status">Consultando registros locales…</p>}
+    {model && <section className="card" aria-labelledby="report-preview">
+      <h2 id="report-preview">Vista previa</h2>
+      <p>{reportScope}</p>
+      {model.demo ? <p>DEMO · Datos ficticios · Informe provisional</p>
+        : model.provisional && <p>Informe provisional · Incluye registros pendientes de confirmación.</p>}
+      <dl className="values">
+        <div><dt>Registros incluidos</dt><dd>{model.records.length}</dd></div>
+        <div><dt>Mediciones incluidas</dt><dd>{model.measurementCount}</dd></div>
+        <div><dt>Sincronizados en el periodo</dt><dd>{model.counts.synced}</dd></div>
+        <div><dt>Pendientes en el periodo</dt><dd>{model.counts.pending}</dd></div>
+        <div><dt>Requieren revisión · Excluidos</dt><dd>{model.excludedReviews}</dd></div>
+        {model.demo && <div><dt>Locales de demostración</dt><dd>{model.counts.demo}</dd></div>}
+        {model.excludedPending > 0 && <div><dt>Pendientes excluidos</dt><dd>{model.excludedPending}</dd></div>}
+      </dl>
+      {model.records.length > 0 ? <>
+        <h3>Primeros registros incluidos</h3>
+        <ul>{model.records.slice(0, 5).map(record => <li key={record.id}>
+          {formatTime(record.recordedAt)} · {record.responsibleName} · {reportStatus[record.status]}
+          {' · ' + record.readings.length + (record.readings.length === 1 ? ' medición' : ' mediciones')}
+        </li>)}</ul>
+      </> : <p>No hay registros para exportar con este periodo y estos filtros.</p>}
+      {model.statistics.length > 0 && <details>
+        <summary>Estadísticas descriptivas</summary>
+        <dl className="values">{model.statistics.slice(0, 6).map((group, index) => <div key={index}>
+          <dt>{[group.parameterLabel, group.unit, 'v' + group.parameterVersion, group.productName, group.samplingPoint].filter(Boolean).join(' · ')}</dt>
+          <dd>{group.count}{group.count === 1 ? ' lectura' : ' lecturas'} · Mín. {number.format(group.minimum)} · Máx. {number.format(group.maximum)}
+            {' · Prom. ' + number.format(group.average)}</dd>
+        </div>)}</dl>
+        {model.statistics.length > 6 && <p>El informe incluye los {model.statistics.length} grupos.</p>}
+      </details>}
+    </section>}
+    <section className="card" aria-label="Exportación">
+      <p>Los archivos descargados quedan fuera del cifrado de la bóveda de XIE.</p>
+      <div className="actions">
+        <button type="button" disabled={working || !model?.records.length} onClick={() => void exportReport('pdf')}>
+          <Download size={16} aria-hidden="true" /> Exportar PDF
+        </button>
+        <button type="button" disabled={working || !model?.records.length} onClick={() => void exportReport('xlsx')}>
+          <Download size={16} aria-hidden="true" /> Exportar Excel
+        </button>
+      </div>
+      {working && <p role="status">Generando informe…</p>}
+      {error && <p role="alert" className="error">{error}</p>}
+    </section>
+  </>
+}

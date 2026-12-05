@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import ExcelJS from 'exceljs'
+import { pdfContent } from '../pdf-content'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -14,9 +17,10 @@ async function login(page: Page, suffix: string) {
 }
 
 async function save(page: Page, name: string, reading: string) {
-  await page.getByRole('link', { name: 'Nuevo registro' }).click()
-  await page.getByLabel('Responsable').fill(name)
-  await page.getByLabel('Caudal (L/s)').fill(reading)
+  await page.getByRole('link', { name: 'Nuevo registro', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Nuevo registro', exact: true })).toBeVisible()
+  await page.getByLabel('Responsable', { exact: true }).fill(name)
+  await page.getByLabel('Caudal (L/s)', { exact: true }).fill(reading)
   await page.getByRole('button', { name: 'Guardar registro' }).click()
   await expect(page.getByText('Guardado en este dispositivo', { exact: true })).toBeVisible()
   return page.url()
@@ -92,8 +96,58 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await page.getByRole('link', { name: 'Ajustes' }).click()
   await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
 
+  await page.getByRole('link', { name: 'Informes', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
+  await expect(page.getByText('Pendientes excluidos', { exact: true })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Incluir registros pendientes sin conflicto', exact: true }).check()
+  await expect(page.getByText(/Informe provisional/)).toBeVisible()
+  const pdf = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar PDF', exact: true }).click()])
+    .then(([download]) => download)
+  expect(pdf.suggestedFilename()).toMatch(/_PROVISIONAL\.pdf$/)
+  const pdfBytes = await readFile((await pdf.path())!)
+  expect(pdfBytes.toString('latin1').startsWith('%PDF-')).toBe(true)
+  const pdfData = pdfContent(pdfBytes)
+  expect(pdfData.includes('Operador ficticio protegido A')).toBe(true)
+  expect(pdfData.includes('Operador ficticio de la demostraci')).toBe(false)
+  const xlsx = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar Excel', exact: true }).click()])
+    .then(([download]) => download)
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.readFile((await xlsx.path())!)
+  const operators = workbook.getWorksheet('Registros')!.getColumn(3).values
+  expect(operators.includes('Operador ficticio protegido A')).toBe(true)
+  expect(operators.includes('Operador ficticio de la demostración')).toBe(false)
+  expect(operators.includes(process.env.XIE_TEST_USER_A)).toBe(false)
+  const reportUrl = page.url()
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
+
+  await page.getByRole('link', { name: 'Informes', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Incluir registros pendientes sin conflicto', exact: true }).check()
+  await page.evaluate(() => {
+    const paused = new WeakSet<Worker>()
+    const post = Worker.prototype.postMessage
+    const terminate = Worker.prototype.terminate
+    Worker.prototype.postMessage = function (message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+      if (message && typeof message === 'object' && 'report' in message) {
+        paused.add(this)
+        document.body.dataset.reportWorker = 'pendiente'
+        return
+      }
+      Reflect.apply(post, this, [message, options])
+    }
+    Worker.prototype.terminate = function () {
+      if (paused.has(this)) document.body.dataset.reportWorker = 'cancelado'
+      terminate.call(this)
+    }
+  })
+  await page.getByRole('button', { name: 'Exportar PDF', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-report-worker', 'pendiente')
   await page.getByRole('button', { name: 'Bloquear espacio' }).click()
   await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+  await expect(page.locator('body')).toHaveAttribute('data-report-worker', 'cancelado')
+  await page.goto(reportUrl)
+  await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Exportar Excel', exact: true })).toHaveCount(0)
   await page.goto(first)
   await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
   await openVault(page, passphrase)
@@ -109,6 +163,20 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByText('Esta planta aún no tiene registros.')).toBeVisible()
   await page.getByRole('link', { name: 'Historial', exact: true }).click()
   await expect(page.getByText('Operador ficticio protegido A')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Informes', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Informes', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Vista previa', exact: true })).toBeVisible()
+  await expect(page.getByText(/Operador ficticio protegido A/)).toHaveCount(0)
+  await save(page, 'Operador ficticio protegido B', '6')
+  await page.getByRole('link', { name: 'Informes', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Incluir registros pendientes sin conflicto', exact: true }).check()
+  const secondXlsx = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar Excel', exact: true }).click()])
+    .then(([download]) => download)
+  const secondWorkbook = new ExcelJS.Workbook()
+  await secondWorkbook.xlsx.readFile((await secondXlsx.path())!)
+  const secondOperators = secondWorkbook.getWorksheet('Registros')!.getColumn(3).values
+  expect(secondOperators.includes('Operador ficticio protegido B')).toBe(true)
+  expect(secondOperators.includes('Operador ficticio protegido A')).toBe(false)
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await login(page, 'A')
   await openVault(page, passphrase)
