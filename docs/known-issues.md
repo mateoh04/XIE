@@ -13,6 +13,7 @@ Observaciones de la [validación inicial del 5 de diciembre de 2026](validation/
 
 - **Prioridad** Alta para investigación.
 - **Observación** La PWA instalada en iPhone mostró Acceso de organizaciones al regresar del visor PDF, con y sin red. El responsable recuperó la bóveda con su frase local. Los registros se conservaron.
+- **Seguimiento** Mitigado en el escenario físico offline de TASK-004.1 informado por el responsable, quien dejó de iniciar sesión repetidamente al volver de los documentos. Siguen pendientes otras condiciones de iOS y la causa raíz.
 - **Diagnóstico** `pagehide` cierra deliberadamente la bóveda. Un contexto nuevo también pierde la sesión Supabase, que vive en memoria. Una prueba sintética verifica el cierre y la recuperación tras `pagehide`. Falta observar si iOS emitió ese evento o descartó el contexto al usar el visor. La URL blob y el atributo `download` son factores por comprobar en el dispositivo.
 - **Resultado esperado** Preparar el archivo dentro de XIE y entregar la descarga o compartir mediante un gesto explícito. Si el sistema cierra el contexto, poder recuperar una bóveda vigente con la frase local.
 - **Aceptación** Repetir en la PWA instalada en iPhone, en línea y sin red, y documentar el retorno para descarga y compartir. Mantener este problema abierto hasta la prueba física.

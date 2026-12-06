@@ -1,5 +1,7 @@
 # Demostración alojada de XIE
 
+**TASK-005.1:** el procedimiento de cinco migraciones documenta el despliegue inicial. La rama con la sexta migración debe probarse en un entorno efímero. Espera a TASK-005.2 y a la autorización correspondiente antes de ejecutar `db push` en el entorno alojado. [Activación futura del catálogo](plant-configuration.md)
+
 La [demostración estable](https://xie-demo-nine.vercel.app) fue desplegada en Production según el responsable del proyecto. El [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md) distingue lo verificado en CI y en la URL pública de las comprobaciones alojadas comunicadas por el responsable. La verificación directa del aislamiento mediante la API alojada sigue pendiente.
 
 Este entorno es para evaluación con datos ficticios. Separa el proyecto de Supabase y el proyecto de Vercel de cualquier entorno institucional. Antes de crear recursos, autoriza por separado la creación del proyecto gratuito de Supabase, la aplicación de migraciones y aprovisionamiento, y la importación y despliegue en Vercel. Si la cuenta o el tipo de repositorio exige un plan de pago, detén el proceso. La publicación del PR de preparación no autoriza estas acciones.

@@ -3,6 +3,49 @@ import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { expect, test } from 'vitest'
 import { publicSupabaseConfig } from '../src/infrastructure/public-config'
+import { plantConfigurationHistory, plantConfigurationRequest, plantConfigurationResult, plantConfigurationSnapshot } from '../src/domain/plant-configuration'
+
+test('aplica y lee el contrato de configuración versionada con una sesión ordinaria', async () => {
+  const pg = new PGlite()
+  const [actor, organizationId, aqueduct, plantId, parameter, requestId] = Array.from({ length: 6 }, () => crypto.randomUUID())
+  try {
+    await pg.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users (id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      grant usage on schema auth to authenticated;`)
+    const migrations = 'supabase/migrations/'
+    for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      await pg.exec(await readFile(migrations + name, 'utf8'))
+    }
+    await pg.exec(`insert into auth.users values ('${actor}');
+      insert into public.organizations (id, name) values ('${organizationId}', 'Organización ficticia');
+      insert into public.aqueducts (id, organization_id, name) values ('${aqueduct}', '${organizationId}', 'Acueducto ficticio');
+      insert into public.plants (id, organization_id, aqueduct_id, name) values ('${plantId}', '${organizationId}', '${aqueduct}', 'PTAP ficticia');
+      insert into public.organization_members (organization_id, user_id, active) values ('${organizationId}', '${actor}', true);
+      select set_config('request.jwt.claim.sub', '${actor}', false);
+      set role authenticated;`)
+    const request = plantConfigurationRequest.parse({ protocolVersion: 1, requestId, organizationId, plantId,
+      expectedVersion: 1, reason: ' Configuración ficticia ', changes: [{ action: 'create', id: parameter,
+        code: 'ph', label: ' pH ', unit: '', displayOrder: 0, active: true, required: false, productName: null }],
+    })
+    const apply = async () => plantConfigurationResult.parse((await pg.query<{ data: unknown }>(
+      'select public.apply_plant_parameter_config($1::jsonb) as data', [JSON.stringify(request)])).rows[0].data)
+    expect(await apply()).toEqual({ status: 'forbidden' })
+    await pg.exec('reset role; update public.organization_members set can_manage_parameters = true; set role authenticated;')
+    expect(await apply()).toEqual({ status: 'applied', requestId, changed: true, version: 2 })
+    expect(await apply()).toEqual({ status: 'already_applied', requestId, changed: true, version: 2 })
+    const read = async (rpc: 'read_plant_parameter_config' | 'read_plant_parameter_revisions') =>
+      (await pg.query<{ data: unknown }>('select public.' + rpc + '($1::uuid, $2::uuid) as data', [organizationId, plantId])).rows[0].data
+    expect(plantConfigurationSnapshot.parse(await read('read_plant_parameter_config'))).toMatchObject({
+      version: 2, parameters: [{ id: parameter, unit: '', label: 'pH', version: 1 }],
+    })
+    expect(plantConfigurationHistory.parse(await read('read_plant_parameter_revisions'))).toMatchObject({
+      revisions: [{ actorId: actor, previousVersion: 1, version: 2, reason: request.reason, before: [], after: [{ id: parameter }] }],
+    })
+    expect(plantConfigurationRequest.safeParse({ ...request, actorId: actor }).success).toBe(false)
+  } finally { await pg.close() }
+}, 30_000)
 
 test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', async () => {
   const pg = new PGlite()
