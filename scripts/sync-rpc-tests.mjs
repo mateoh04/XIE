@@ -82,7 +82,7 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   }
   const verify = async (connection, request, status, code) => {
     const response = await apply(connection, request)
-    assert.equal(response.status, status)
+    assert.equal(response.status, status, `El RPC devolvió ${response.status}/${response.code ?? 'sin código'}; se esperaba ${status}/${code ?? 'sin código'}.`)
     if (code) assert.equal(response.code, code)
     return response
   }
@@ -365,8 +365,11 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
     'configuration_conflict', 'unverified_parameter_version')
   assert.equal((await change(manager, config(4, [newParameter]))).version, 5)
   await verify(manager, creation(c, []), 'validation_error', 'required_measurement_missing')
-  await verify(manager, correction(historic, 2), 'validation_error', 'required_measurement_missing')
+  await verify(manager, correction(historic, 2, { measurements: [] }), 'validation_error', 'required_measurement_missing')
   assert.deepEqual(facts(c), historical)
+  await verify(manager, correction(historic, 2), 'applied')
+  assert.deepEqual(facts(c).logs.find(item => item.id === historic.entityId).original_required_parameter_ids, [c.parameter])
+  assert.equal(facts(c).measurements.find(item => item.id === historic.measurements[0].id).unit, 'L/s')
 
   const racing = [config(5, [{ ...newParameter, action: 'update', displayOrder: 8 }]),
     config(5, [{ ...newParameter, action: 'update', displayOrder: 9 }])]

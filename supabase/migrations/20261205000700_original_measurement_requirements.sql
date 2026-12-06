@@ -239,4 +239,3 @@ exception
     return '{"status":"validation_error","code":"aggregate_constraint"}'::jsonb;
 end
 $apply$;
-
