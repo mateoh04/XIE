@@ -20,6 +20,14 @@ Observaciones de las validaciones iniciales y seguimiento de las correcciones. [
 
 La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota en memoria. Persistir tokens ampliaría la exposición a robo y revocación. Conservar una bóveda abierta después de `pagehide` ampliaría la ventana de acceso si revive una página. Ambas alternativas requerirían revisión de seguridad y autorización separadas.
 
+## BUG-003 — Pérdida de la planta al editar un documento
+
+- **Prioridad** Alta.
+- **Evidencia comunicada** En la auditoría de producción del 6 de diciembre de 2026, hora de Bogotá, el documento `7cee69a1-a140-49f5-ad38-6a2d363e633c` quedó activo con acueducto y planta de El Frailejón en v1 a las 12:55:30. La edición del título en v2 a las 13:04:56 cambió la planta involuntariamente a `null`. El archivado de v3 a las 13:05:23 conservó esa planta nula. Las tres revisiones mantuvieron el UUID, el acueducto y la huella SHA-256 `fbf10c412b5e4c2b50b1a78e456c3065f52dec0ac94230aa7bff2eed45b8f2cb`.
+- **Causa reproducida en el frontend** El selector de planta se montaba con `defaultValue` antes de que `useLiveQuery` entregara las opciones. Aunque el catálogo llegara antes del envío, el selector quedaba en «Sin planta». La prueba envió `plantId: null` al cambiar solo el título.
+- **Corrección** El formulario controla ambos identificadores, conserva los vínculos históricos de forma explícita y espera una lectura completa del catálogo antes de guardar. Cambiar el acueducto invalida una planta incompatible. Quitar la asociación requiere una selección expresa.
+- **Seguimiento** Queda pendiente validar físicamente el flujo corregido en producción. El responsable puede restaurar manualmente la asociación desde la interfaz una vez desplegada. Las filas afectadas y sus revisiones históricas se conservan.
+
 ## UX-001 — Encabezado móvil demasiado alto
 
 - **Seguimiento** TASK-006 agrupa la cuenta y mueve la navegación móvil a la parte inferior. En iPhone se comunicaron cuatro accesos visibles. Queda margen para compactar el encabezado autenticado.
