@@ -14,7 +14,7 @@
 | TASK-004.1 | Informes resumidos y detallados, consolidación y continuidad de acceso | Implementado. Validación física offline comunicada en iPhone. |
 | TASK-005.1 | Backend seguro y versionado de configuración PTAP | Implementado y desplegado con TASK-005.2. |
 | TASK-005.2 | Interfaz, catálogo versionado y recuperación de operaciones offline | Desplegado. Validación inicial en PC e iPhone comunicada por el responsable. [Evidencia](validation/hosted-plant-configuration-2026-12-06.md) |
-| TASK-006 | Sistema visual, navegación móvil, conflictos, presentación de informes y BUG-001 | Implementado en rama de revisión. Validación física de la interfaz pendiente. |
+| TASK-006 | Sistema visual, navegación móvil, conflictos, presentación de informes y BUG-001 | Implementado y desplegado. Validación física inicial satisfactoria comunicada en escritorio e iPhone. [Evidencia](validation/hosted-ux-validation-2026-12-06.md) |
 
 Consulta el alcance y las comprobaciones pendientes en el [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md). El [registro de incidencias](known-issues.md) conserva BUG-001 y las mejoras de experiencia móvil y mantenimiento técnico.
 
@@ -22,7 +22,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-007 | Gestión documental | Propuesto |
+| TASK-007 | Gestión documental | Siguiente incremento, pendiente de inicio |
 | TASK-008 | Calendario de obligaciones | Propuesto |
 | TASK-009 | Orientación y procedimientos administrativos | Propuesto |
 | TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Propuesto |
