@@ -17,6 +17,7 @@
 | TASK-006 | Sistema visual, navegación móvil, conflictos, presentación de informes y BUG-001 | Implementado y desplegado. Validación física inicial satisfactoria comunicada en escritorio e iPhone. [Evidencia](validation/hosted-ux-validation-2026-12-06.md) |
 | TASK-007 | Gestión documental | Implementado y desplegado. Validación física inicial satisfactoria comunicada en escritorio e iPhone. [Evidencia](validation/hosted-document-management-2026-12-06.md) |
 | TASK-007.1 | Corrección de BUG-003 y ajustes documentales | Implementado y desplegado. Validación física inicial satisfactoria de la conservación del vínculo al editar y archivar. [Evidencia](validation/hosted-document-management-2026-12-06.md#bug-003-y-auditoría-del-documento) |
+| TASK-008 | Calendario de obligaciones | Implementado y desplegado. Validación física inicial satisfactoria comunicada. [Evidencia](validation/hosted-obligations-calendar-2026-12-06.md) |
 
 Consulta el alcance y las comprobaciones pendientes en el [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md). El [registro de incidencias](known-issues.md) conserva BUG-001 y las mejoras de experiencia móvil y mantenimiento técnico.
 
@@ -24,10 +25,9 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-008 | Calendario de obligaciones | Implementado en rama de revisión. Activación alojada pendiente. [Alcance](obligations-calendar.md) |
-| TASK-009 | Orientación y procedimientos administrativos | Propuesto |
+| TASK-009 | Orientación y procedimientos administrativos | Siguiente incremento, pendiente de inicio |
 | TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Propuesto |
 | TASK-011 | Validación de usabilidad con gestores reales | Propuesto |
-| TASK-012 | Correcciones finales y preparación del piloto | Propuesto |
+| TASK-012 | Correcciones finales y preparación del piloto | Propuesto. Incluye las mejoras visuales pendientes del calendario. [Seguimiento](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012) |
 
 La regresión de BUG-001 está incorporada en TASK-006. Las verificaciones físicas pendientes siguen registradas en el listado de incidencias.
