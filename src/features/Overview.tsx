@@ -4,7 +4,8 @@ import { Activity, ArrowRight, CalendarDays, CloudUpload, Plus } from 'lucide-re
 import { Link } from 'react-router'
 import { OfflineText, useStatus } from '../app/Status'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
-import type { Log, Scope } from '../domain/models'
+import type { Log, Plant, Scope } from '../domain/models'
+import { PlantConfiguration } from './PlantConfiguration'
 import { formatTime } from '../domain/time'
 import { dashboardCounts, filterHistory, logsForPlant, pendingForOrganization } from '../infrastructure/repository'
 import packageInfo from '../../package.json'
@@ -79,7 +80,7 @@ export function History({ plantId, suffix }: { plantId: string; suffix: string }
   </>
 }
 
-export function Settings({ organizationId }: { organizationId: string; suffix: string }) {
+export function Settings({ organizationId, plant }: { organizationId: string; plant: Plant }) {
   const { database, scope } = useWorkspace()
   const path = useWorkspacePath()
   const operations = useLiveQuery(() => pendingForOrganization(organizationId, database), [organizationId, database])
@@ -90,6 +91,7 @@ export function Settings({ organizationId }: { organizationId: string; suffix: s
       <button type="button" onClick={() => void requestStorage()}>Solicitar almacenamiento persistente</button>
       <p>El navegador puede eliminar datos locales. Usa únicamente información ficticia.</p>
     </section>
+    <PlantConfiguration plant={plant} />
     <section className="card" id="pendientes"><h2>Operaciones pendientes</h2>
       <p>{scope ? 'Los pendientes se retiran al guardar un acuse válido del servidor. Los registros en revisión conservan sus cambios.' :
         'La demostración mantiene sus operaciones en este dispositivo.'}</p>

@@ -4,6 +4,7 @@ import { parsePage, parsePush, SyncProtocolError } from '../domain/change-protoc
 import { MembershipCheckError, organizationCatalog, verifyMembership } from './catalog'
 import { config, supabase } from './supabase'
 import type { VaultScope } from './vault'
+import { readPlantConfiguration, readPlantRevisions } from './plant-configuration-reader'
 
 export class SyncFault extends Error {
   constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
@@ -49,6 +50,11 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
   return {
     membership,
     async catalog() { return organizationCatalog(client, scope.organizationId, deadline()) },
+    async configurationHistory(plant: string, afterVersion: number) {
+      const snapshot = await readPlantConfiguration(client, scope.organizationId, plant, deadline())
+      if (!snapshot?.canManage) throw new Error('No tienes permiso para consultar el historial de configuración.')
+      return readPlantRevisions(client, scope.organizationId, plant, afterVersion, deadline())
+    },
     async push(request: ApplyOperationLogRequest) {
       const result = await client.rpc('apply_operation_log', { request }).abortSignal(deadline())
       checkError(result)

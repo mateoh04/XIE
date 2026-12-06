@@ -72,7 +72,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
           <Route path="registro/:id" element={<RecordPage />} />
           <Route path="registro/:id/corregir" element={<LogFormPage scope={scope} />} />
           <Route path="registro/:id/conflicto" element={<ConflictPage />} />
-          <Route path="ajustes" element={<Settings key={organization.id} organizationId={organization.id} suffix={suffix} />} />
+          <Route path="ajustes" element={<Settings key={plant.id} organizationId={organization.id} plant={plant} />} />
           <Route path="*" element={<h1>Página no encontrada</h1>} />
         </Routes>
         <footer><Droplet size={17} aria-hidden="true" /> Registro interno de XIE. No constituye una certificación de la calidad del agua.</footer>

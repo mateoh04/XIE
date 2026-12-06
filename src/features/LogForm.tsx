@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import type { Parameter, Scope } from '../domain/models'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { Measurement, Parameter, Scope } from '../domain/models'
 import { localTime } from '../domain/time'
 import type { LogInput } from '../domain/validation'
 import type { Draft, XieDatabase } from '../infrastructure/database'
@@ -30,7 +31,8 @@ async function prepare(db: XieDatabase, scope: Scope, id: string | undefined, au
     input: { ...selection, date, time, responsibleName: log?.responsibleName ?? (authenticated ? '' : demoOperator),
       notes: log?.notes ?? '', maintenanceDescription: log?.maintenanceDescription ?? '', readings },
   }
-  return { available, initial, draft, context: [organization?.name, aqueduct?.name, plant?.name].filter(Boolean).join(' / ') }
+  return { available, initial, draft, historical: record?.measurements ?? [],
+    context: [organization?.name, aqueduct?.name, plant?.name].filter(Boolean).join(' / ') }
 }
 
 export function LogFormPage({ scope }: { scope: Scope }) {
@@ -53,8 +55,8 @@ export function LogFormPage({ scope }: { scope: Scope }) {
   return <LogForm key={pageKey} id={id} {...loaded.data} />
 }
 
-function LogForm({ id, initial, draft, available, context }: {
-  id?: string; initial: Draft; draft?: Draft; available: Parameter[]; context: string
+function LogForm({ id, initial, draft, available, historical, context }: {
+  id?: string; initial: Draft; draft?: Draft; available: Parameter[]; historical: Measurement[]; context: string
 }) {
   const workspace = useWorkspace()
   const path = useWorkspacePath()
@@ -75,7 +77,13 @@ function LogForm({ id, initial, draft, available, context }: {
   const navigate = useNavigate()
   const suffix = '?planta=' + form.input.plantId
   const stale = form.expectedVersion !== initial.expectedVersion
-  const changedConfiguration = form.parameterSignature !== initial.parameterSignature
+  const currentSignature = useLiveQuery(async () => {
+    const parameters = await activeParameters(initial.input.plantId, workspace.database)
+    return parameterSignature(editableParameters(parameters, historical))
+  }, [initial.input.plantId, workspace.database, historical])
+  const draftFromOlderCatalog = form.parameterSignature !== initial.parameterSignature
+  const changedConfiguration = draftFromOlderCatalog ||
+    (currentSignature !== undefined && form.parameterSignature !== currentSignature)
   useEffect(() => {
     if (!draftUnsafe && !saving) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
@@ -161,7 +169,7 @@ function LogForm({ id, initial, draft, available, context }: {
       <fieldset className="card" disabled={saving || stale || changedConfiguration}>
         <legend>Parámetros operativos</legend>
         <div className="fields">
-          {available.map(parameter => {
+          {!draftFromOlderCatalog && available.map(parameter => {
             const item = form.input.readings[parameter.id]
             return <div className="reading" key={parameter.id}>
               <label>{parameter.label}{parameter.unit && ' (' + parameter.unit + ')'}
@@ -189,9 +197,10 @@ function LogForm({ id, initial, draft, available, context }: {
       {error && <p className="error" role="alert" data-storage-error={errorCode}>{error}</p>}
       {(stale || changedConfiguration) && <div className="error" role="alert">
         <p>El borrador corresponde a una versión anterior. Puedes consultar la versión vigente antes de reemplazar el borrador.</p>
-        <button type="button" onClick={() => {
+        {stale && !changedConfiguration && <button type="button" onClick={() => {
           if (window.confirm('¿Reemplazar el borrador con la versión vigente?')) persist(initial)
-        }}>Cargar versión vigente</button>
+        }}>Cargar versión vigente</button>}
+        {changedConfiguration && <p>La configuración de la planta cambió. El borrador conserva tus datos y queda pendiente de revisión.</p>}
       </div>}
       <div className="actions">
         <button disabled={saving || stale || changedConfiguration}>{saving ? 'Guardando…' : id ? 'Guardar corrección' : 'Guardar registro'}</button>

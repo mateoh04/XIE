@@ -45,4 +45,18 @@ Una creación rechazada todavía carece de versión remota y el flujo actual de 
 
 ## Activación futura
 
-Validar primero en Supabase efímero. Tras implementar TASK-005.2 y obtener autorización, revisar las migraciones con `supabase db push --linked --dry-run` contra el proyecto confirmado. Aplicar la migración en una ventana acordada, verificar propietarios, políticas, RPC y datos conservados y mantener todas las capacidades desactivadas hasta validar recuperación e interfaz. La asignación futura debe hacerse desde un canal administrativo autenticado, con registro del motivo y verificación de la organización, gestor activo y ambiente. TASK-005.1 mantiene apagada la configuración personalizada en el proyecto alojado.
+### Consulta en TASK-005.2
+
+En **Ajustes → Configuración de PTAP**, selecciona la planta para consultar parámetros activos e inactivos, su orden, unidad, obligatoriedad y producto sugerido. El espacio protegido indica la versión de su copia local cuando está disponible. Sin conexión, esa versión puede estar desactualizada. Usa **Sincronizar ahora** para actualizarla. Con conexión y capacidad confirmada, **Consultar historial de configuración** muestra las revisiones del servidor y sus instantáneas. La demostración permite consultar el catálogo ficticio sin conexión.
+
+Cada instantánea validada incluye la versión y los parámetros de una sola planta. El catálogo completo se guarda mediante la transacción existente de la bóveda, sin extender la autorización offline. Las bóvedas anteriores conservan su estructura y muestran una versión desconocida hasta la siguiente descarga. Solo HTTP 404 con `PGRST202` del RPC de lectura habilita la consulta compatible mediante tablas. Un error de red, autorización o contrato deja intacta la copia local. Las mediciones de registros e informes conservan sus instantáneas.
+
+La entrega es parcial y mantiene la edición deshabilitada en la interfaz para todos los roles. El RPC operativo todavía exige parámetros activos y obligatorios del catálogo actual incluso en correcciones. Se requiere fijar en el servidor los requisitos de cada creación aceptada y definir una política explícita para registros previos sin esa evidencia. Los registros rechazados todavía no tienen un flujo que verifique el acuse original y el diario, preserve la cadena cifrada de pendientes y permita sustituirla atómicamente tras una decisión expresa. La escritura de configuración también queda pendiente de conservar el UUID y la solicitud cifrada ante un resultado incierto. Se mantienen las revisiones, los pendientes existentes y la resolución ordinaria de versiones.
+
+### Condiciones para habilitar cambios
+
+1. Completar la recuperación, los requisitos históricos y la escritura. Ejecutar `supabase start` y `npm run test:integration` con usuarios ficticios de dos organizaciones. Comprobar migraciones, privilegios, RLS, solicitudes repetidas, bóvedas existentes y recuperación con uno o varios pendientes.
+2. Con autorización de despliegue y el proyecto confirmado, revisar `supabase db push --linked --dry-run`. Aplicar mediante `supabase db push --linked` en la ventana acordada tras revisar la lista de migraciones y preparar un respaldo.
+3. Mantener `can_manage_parameters` en `false` mientras se comprueban acceso, migraciones, privacidad, consulta y recuperación física. Después, asignar la capacidad solo mediante un canal administrativo autenticado. Verificar organización, usuario gestor activo y ambiente, registrar el motivo y confirmar el acceso con la cuenta ordinaria.
+
+Esta entrega no agrega migraciones ni activa la configuración en el entorno alojado.
