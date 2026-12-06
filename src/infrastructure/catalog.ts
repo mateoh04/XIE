@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Catalog, VaultScope } from './vault'
+import { readPlantConfiguration } from './plant-configuration-reader'
 
 const pageSize = 64
 type Read<T> = (after: string) => PromiseLike<{ data: T[] | null; error: unknown }>
@@ -38,7 +39,7 @@ export async function verifyMembership(client: SupabaseClient, scope: VaultScope
 
 export async function organizationCatalog(client: SupabaseClient, organizationId: string, signal: AbortSignal): Promise<Catalog> {
   const verifiedAt = Date.now()
-  const [organization, aqueducts, plants, parameters] = await Promise.all([
+  const [organization, aqueducts, plants] = await Promise.all([
     client.from('organizations').select('id,name').eq('id', organizationId).abortSignal(signal).single(),
     scan<RemoteAqueduct>(after => {
       const query = client.from('aqueducts').select('id,name,location').eq('organization_id', organizationId).order('id').limit(pageSize)
@@ -48,17 +49,33 @@ export async function organizationCatalog(client: SupabaseClient, organizationId
       const query = client.from('plants').select('id,aqueduct_id,name').eq('organization_id', organizationId).order('id').limit(pageSize)
       return (after ? query.gt('id', after) : query).abortSignal(signal)
     }, row => row.id, signal),
-    scan<RemoteParameter>(after => {
+  ])
+  const first = plants[0] && await readPlantConfiguration(client, organizationId, plants[0].id, signal)
+  const versions = new Map<string, number>()
+  let parameters: RemoteParameter[] = []
+  if (first) {
+    for (const plant of plants) {
+      const snapshot = plant.id === first.plantId ? first : await readPlantConfiguration(client, organizationId, plant.id, signal)
+      if (!snapshot) throw new Error('El servidor no entregó una configuración completa.')
+      versions.set(plant.id, snapshot.version)
+      parameters.push(...snapshot.parameters.map(item => ({
+        ...item, plant_id: plant.id, display_order: item.displayOrder, product_name: item.productName,
+      })))
+    }
+  } else if (plants.length) {
+    parameters = await scan<RemoteParameter>(after => {
       const query = client.from('plant_parameters').select('id,plant_id,code,label,unit,required,active,display_order,version,product_name')
         .eq('organization_id', organizationId).order('id').limit(pageSize)
       return (after ? query.gt('id', after) : query).abortSignal(signal)
-    }, row => row.id, signal),
-  ])
+    }, row => row.id, signal)
+  }
   if (organization.error || organization.data?.id !== organizationId) throw new Error('No se pudo comprobar la organización del catálogo.')
   return {
     organization: { ...organization.data, isDemo: false },
     aqueducts: aqueducts.map(item => ({ ...item, organizationId })),
-    plants: plants.map(item => ({ id: item.id, aqueductId: item.aqueduct_id, name: item.name })),
+    plants: plants.map(item => ({
+      id: item.id, aqueductId: item.aqueduct_id, name: item.name, parameterConfigVersion: versions.get(item.id),
+    })),
     parameters: parameters.map(item => ({
       id: item.id, plantId: item.plant_id, code: item.code, label: item.label, unit: item.unit,
       required: item.required, active: item.active, displayOrder: item.display_order,

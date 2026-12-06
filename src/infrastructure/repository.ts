@@ -14,6 +14,7 @@ function validate<T>(code: 'FORM_LOG_VALIDATION' | 'FORM_READING_VALIDATION' | '
 
 export async function saveLog(database: XieDatabase, input: LogInput, options: {
   correction?: { id: string; expectedVersion: number; reason: string }
+  replacementId?: string
   draft?: { id: string; writeId: string }
   seeded?: boolean
   expectedParameterSignature?: string
@@ -48,16 +49,20 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     if (current && (current.plantId !== plantId || current.aqueductId !== aqueductId || current.organizationId !== organizationId)) {
       throw new StorageFault('CATALOG_MISMATCH', 'Una corrección no puede trasladar el registro a otra planta.')
     }
-    const id = current?.id ?? crypto.randomUUID()
+    const id = current?.id ?? options.replacementId ?? crypto.randomUUID()
+    if (!current && options.replacementId && await database.operationLogs.get(id)) {
+      throw new StorageFault('FORM_STALE_REVISION', 'El registro cambió antes de recuperar la creación.')
+    }
     const now = new Date().toISOString()
     const log: Log = {
       id, organizationId, aqueductId, plantId, recordedAt: data.recordedAt, responsibleName: data.responsibleName,
       notes: data.notes, maintenanceDescription: data.maintenanceDescription, createdAt: current?.createdAt ?? now,
       updatedAt: now, version: (current?.version ?? 0) + 1, seeded: current?.seeded ?? options.seeded ?? false,
+      ...(current?.originalRequiredParameterIds !== undefined && { originalRequiredParameterIds: current.originalRequiredParameterIds }),
     }
     const previous = current ? await database.measurements.where('logId').equals(id).toArray() : []
     const active = await activeParameters(plantId, database)
-    const parameters = editableParameters(active, previous)
+    const parameters = editableParameters(active, previous, current?.originalRequiredParameterIds)
     if (options.expectedParameterSignature !== undefined &&
         options.expectedParameterSignature !== parameterSignature(parameters)) {
       throw new StorageFault('CATALOG_MISMATCH', 'La configuración de la planta cambió. Abre el formulario de nuevo.')
@@ -112,14 +117,17 @@ export function parameterSignature(parameters: Parameter[]) {
     [id, code, label, unit, version, required, productName]))
 }
 
-export function editableParameters(active: Parameter[], previous: Measurement[]): Parameter[] {
+export function editableParameters(active: Parameter[], previous: Measurement[], originalRequired?: string[] | null): Parameter[] {
+  const required = originalRequired === undefined ? undefined : new Set(originalRequired ?? [])
   const historical = previous.map((measurement, index) => ({
     id: measurement.parameterId, plantId: '', code: measurement.parameterCode,
     label: measurement.parameterLabel, unit: measurement.unit, version: measurement.parameterVersion,
-    active: true, required: active.find(parameter => parameter.id === measurement.parameterId)?.required ?? false,
+    active: true, required: required?.has(measurement.parameterId) ??
+      (active.find(parameter => parameter.id === measurement.parameterId)?.required ?? false),
     displayOrder: index, productName: measurement.productName,
   }))
-  return [...historical, ...active.filter(parameter => !previous.some(item => item.parameterId === parameter.id))]
+  return [...historical, ...active.filter(parameter => !previous.some(item => item.parameterId === parameter.id))
+    .map(parameter => required ? { ...parameter, required: required.has(parameter.id) } : parameter)]
 }
 
 export function getRecord(id: string, database: XieDatabase) {

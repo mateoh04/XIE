@@ -1,9 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 import type { ApplyOperationLogRequest } from '../domain/sync-protocol'
 import { parsePage, parsePush, SyncProtocolError } from '../domain/change-protocol'
 import { MembershipCheckError, organizationCatalog, verifyMembership } from './catalog'
 import { config, supabase } from './supabase'
 import type { VaultScope } from './vault'
+import { readPlantConfiguration, readPlantRevisions } from './plant-configuration-reader'
+import { plantConfigurationResult, type PlantConfigurationRequest } from '../domain/plant-configuration'
 
 export class SyncFault extends Error {
   constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
@@ -49,6 +52,38 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
   return {
     membership,
     async catalog() { return organizationCatalog(client, scope.organizationId, deadline()) },
+    async configurationHistory(plant: string, afterVersion: number) {
+      const snapshot = await readPlantConfiguration(client, scope.organizationId, plant, deadline())
+      if (!snapshot) throw new Error('El historial de configuración no está disponible en este servidor.')
+      return readPlantRevisions(client, scope.organizationId, plant, afterVersion, deadline())
+    },
+    async configurationForEditing(plant: string) {
+      return readPlantConfiguration(client, scope.organizationId, plant, deadline(), 'read_manageable_plant_configuration')
+    },
+    async applyConfiguration(request: PlantConfigurationRequest) {
+      const result = await client.rpc('apply_plant_parameter_config', { request }).abortSignal(deadline())
+      checkError(result)
+      const parsed = plantConfigurationResult.safeParse(result.data)
+      if (!parsed.success || ('requestId' in parsed.data &&
+          (parsed.data.requestId !== request.requestId || parsed.data.version !== request.expectedVersion + Number(parsed.data.changed)))) {
+        throw new SyncProtocolError()
+      }
+      return parsed.data
+    },
+    async originalRequirements(ids: string[]) {
+      const result = await client.from('operation_logs').select('id,original_required_parameter_ids')
+        .eq('organization_id', scope.organizationId).in('id', ids).abortSignal(deadline())
+      signal.throwIfAborted()
+      if (result.status === 400 && result.error?.code === '42703') return undefined
+      checkError(result)
+      const parsed = z.array(z.object({
+        id: z.uuid(), original_required_parameter_ids: z.array(z.uuid()).nullable(),
+      })).safeParse(result.data)
+      if (!parsed.success || parsed.data.length !== ids.length ||
+          new Set(parsed.data.map(row => row.id)).size !== ids.length ||
+          parsed.data.some(row => !ids.includes(row.id))) throw new SyncProtocolError()
+      return parsed.data
+    },
     async push(request: ApplyOperationLogRequest) {
       const result = await client.rpc('apply_operation_log', { request }).abortSignal(deadline())
       checkError(result)
@@ -60,6 +95,13 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
       if (JSON.stringify(result.data) === '{"status":"no_receipt"}') return undefined
       const response = parsePush(result.data, request)
       if (response.status === 'already_applied') return response
+      throw new SyncProtocolError()
+    },
+    async resolveOrRetire(request: ApplyOperationLogRequest) {
+      const result = await client.rpc('resolve_or_retire_operation_log', { request }).abortSignal(deadline())
+      checkError(result)
+      const response = parsePush(result.data, request)
+      if (response.status === 'retired' || response.status === 'already_applied') return response
       throw new SyncProtocolError()
     },
     async pull(after: string, limit: number) {

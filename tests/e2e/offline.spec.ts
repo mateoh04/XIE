@@ -6,6 +6,64 @@ import { once } from 'node:events'
 import { pdfContent } from '../pdf-content'
 import { downloadPreparedReport } from '../report-download'
 
+test('consulta la configuración de demostración después de recargar sin conexión', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
+  await context.setOffline(true)
+  await page.reload()
+  const configuration = page.getByRole('region', { name: 'Configuración de PTAP' })
+  await expect(configuration.getByText('Catálogo de demostración.')).toBeVisible()
+  await expect(configuration.getByText('Caudal', { exact: true })).toBeVisible()
+  await expect(configuration.getByText('La edición está deshabilitada.')).toBeVisible()
+})
+
+test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Nuevo registro', exact: true }).click()
+  await page.getByLabel('Caudal (L/s)', { exact: true }).fill('2,7')
+  await expect(page.getByText('Borrador guardado en este dispositivo')).toBeVisible()
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('xie')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('plantParameters', 'readwrite')
+      const cursor = tx.objectStore('plantParameters').openCursor()
+      cursor.onsuccess = () => {
+        const row = cursor.result
+        if (!row) return
+        if (row.value.unit === 'L/s') row.update({ ...row.value, unit: 'm³/h', version: row.value.version + 1 })
+        else row.continue()
+      }
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onabort = () => { db.close(); reject(tx.error) }
+    }
+  }))
+  await page.reload()
+  await expect(page.getByRole('alert').filter({ hasText: 'El borrador conserva tus datos' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar registro' })).toBeDisabled()
+  await expect(page.getByLabel('Caudal (m³/h)', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/2,7 L\/s/)).toBeVisible()
+  await page.getByRole('button', { name: 'Actualizar borrador y archivar el original' }).click()
+  await expect(page.getByLabel('Caudal (m³/h)', { exact: true })).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Guardar registro' })).toBeEnabled()
+  expect(await page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const open = indexedDB.open('xie')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const query = db.transaction('drafts').objectStore('drafts').getAll()
+      query.onerror = () => { db.close(); reject(query.error) }
+      query.onsuccess = () => {
+        const drafts = query.result as { input: { readings: Record<string, { value: string }> } }[]
+        db.close()
+        resolve(drafts.flatMap(draft => Object.values(draft.input.readings).map(reading => reading.value)))
+      }
+    }
+  }))).toContain('2,7')
+})
+
 async function demoCounts(page: Page) {
   return page.evaluate(async () => {
     const open = indexedDB.open('xie')

@@ -44,6 +44,44 @@ test('aplica y lee el contrato de configuración versionada con una sesión ordi
       revisions: [{ actorId: actor, previousVersion: 1, version: 2, reason: request.reason, before: [], after: [{ id: parameter }] }],
     })
     expect(plantConfigurationRequest.safeParse({ ...request, actorId: actor }).success).toBe(false)
+    const entityId = crypto.randomUUID()
+    const time = '2026-12-05T12:00:00.000Z'
+    const operation = (id: string, baseVersion: number, measurements: unknown[]) => ({
+      protocolVersion: 1, operationId: crypto.randomUUID(), revisionId: crypto.randomUUID(), organizationId,
+      aqueductId: aqueduct, plantId, entityId: id, operationType: baseVersion ? 'update' : 'create',
+      baseVersion, targetVersion: baseVersion + 1, clientChangedAt: time, reason: 'Cambio ficticio', measurements,
+      record: { recordedAt: time, responsibleName: 'Operador ficticio', notes: '', maintenanceDescription: '' },
+    })
+    const submit = async (input: ReturnType<typeof operation>) => (await pg.query<{ data: unknown }>(
+      'select public.apply_operation_log($1::jsonb) as data', [JSON.stringify(input)])).rows[0].data
+    const retire = async (input: ReturnType<typeof operation>) => (await pg.query<{ data: unknown }>(
+      'select public.resolve_or_retire_operation_log($1::jsonb) as data', [JSON.stringify(input)])).rows[0].data
+    const original = operation(entityId, 0, [])
+    expect(await submit(original)).toMatchObject({ status: 'applied' })
+    expect(await retire(original)).toMatchObject({ status: 'already_applied', operationId: original.operationId })
+    const delayed = operation(crypto.randomUUID(), 0, [])
+    const beforeRetire = await pg.query('select public.recover_operation_log_receipt($1::jsonb) as result', [JSON.stringify(delayed)])
+    expect(beforeRetire.rows).toEqual([{ result: { status: 'no_receipt' } }])
+    const retired = await retire(delayed)
+    expect(retired).toMatchObject({ status: 'retired', operationId: delayed.operationId, revisionId: delayed.revisionId })
+    expect(await retire(delayed)).toEqual(retired)
+    expect(await submit(delayed)).toEqual(retired)
+    expect(await submit({ ...delayed, reason: 'Otro motivo' })).toMatchObject({ code: 'operation_id_reused' })
+    expect(await retire({ ...operation(crypto.randomUUID(), 0, []), plantId: crypto.randomUUID() })).toMatchObject({ status: 'forbidden' })
+    await expect(pg.query('select * from xie_sync.retired_operations')).rejects.toThrow(/permission denied/)
+    const enable = { ...request, requestId: crypto.randomUUID(), expectedVersion: 2,
+      changes: [{ ...request.changes[0], action: 'update', required: true }] }
+    await pg.query('select public.apply_plant_parameter_config($1::jsonb)', [JSON.stringify(enable)])
+    expect(await submit(operation(entityId, 1, []))).toMatchObject({ status: 'applied' })
+    const next = crypto.randomUUID()
+    expect(await submit(operation(next, 0, []))).toMatchObject({ code: 'required_measurement_missing' })
+    expect(await submit(operation(next, 0, [{ id: crypto.randomUUID(), parameterId: parameter, parameterCode: 'ph',
+      parameterLabel: 'pH', unit: '', parameterVersion: 1, value: 7 }]))).toMatchObject({ status: 'applied' })
+    expect(await submit(operation(next, 1, []))).toMatchObject({ code: 'required_measurement_missing' })
+    const policies = await pg.query('select id, original_required_parameter_ids from public.operation_logs')
+    expect(policies.rows).toEqual(expect.arrayContaining([
+      { id: entityId, original_required_parameter_ids: [] }, { id: next, original_required_parameter_ids: [parameter] },
+    ]))
   } finally { await pg.close() }
 }, 30_000)
 
@@ -86,6 +124,8 @@ test('ejecuta la migración y verifica RLS con roles PostgreSQL ordinarios', asy
       select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',false);`)
     const legacy = await pg.query(`select public.pull_operation_log_changes(
       '20000000-0000-4000-8000-000000000002','0',1) as page`)
+    expect((await pg.query(`select original_required_parameter_ids from public.operation_logs
+      where id = '20000000-0000-4000-8000-000000000005'`)).rows).toEqual([{ original_required_parameter_ids: null }])
     expect(legacy.rows).toMatchObject([{ page: {
       status: 'ok', nextCursor: '1', hasMore: false,
       changes: [{ kind: 'bootstrap', version: 3, revisionId: null, revisions: [] }],

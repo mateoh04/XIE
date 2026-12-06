@@ -99,6 +99,10 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await page.getByText('Versión 1 · Creación del registro').click()
   await expect(page.getByText('0 L/s')).toBeVisible()
   await page.getByRole('link', { name: 'Ajustes' }).click()
+  const configuration = page.getByRole('region', { name: 'Configuración de PTAP' })
+  await expect(configuration.getByText(/Copia local · Versión \d+/)).toBeVisible()
+  await expect(configuration.getByText('Caudal', { exact: true })).toBeVisible()
+  await expect(configuration.getByRole('button', { name: 'Consultar historial de configuración' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
 
   await page.getByRole('link', { name: 'Informes', exact: true }).click()

@@ -181,9 +181,10 @@ export class SyncCoordinator {
       } else {
         if (response.status === 'forbidden') await transport.membership()
         this.guard()
-        const type = response.status === 'forbidden' ? 'authorization_error' : response.status
+        const type = response.status === 'forbidden' ? 'authorization_error'
+          : response.status === 'retired' ? 'configuration_conflict' : response.status
         const remote = 'serverSnapshot' in response ? response.serverSnapshot ?? undefined : undefined
-        const code = 'code' in response ? response.code : 'operation_not_authorized'
+        const code = 'code' in response ? response.code : response.status === 'retired' ? 'operation_retired' : 'operation_not_authorized'
         await this.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote, code))
       }
     }
@@ -197,6 +198,17 @@ export class SyncCoordinator {
       if (page.status !== 'ok') throw new SyncProtocolError()
       if (page.changes.length) await this.commit(() => reconcilePage(db, cursor, page))
       if (!page.hasMore) {
+        const confirmed = new Set((await db.syncRecords.toArray()).filter(state => state.confirmedVersion > 0).map(state => state.entityId))
+        const unknown = await db.operationLogs.filter(log =>
+          confirmed.has(log.id) && log.originalRequiredParameterIds === undefined).primaryKeys()
+        for (let offset = 0; offset < unknown.length; offset += 32) {
+          const requirements = await transport.originalRequirements(unknown.slice(offset, offset + 32))
+          this.guard()
+          if (!requirements) break
+          await this.commit(() => db.operationLogs.bulkUpdate(requirements.map(row => ({
+            key: row.id, changes: { originalRequiredParameterIds: row.original_required_parameter_ids },
+          }))))
+        }
         const last = (await db.metadata.get(lastSyncKey))?.value
         if (!last || Date.now() - Date.parse(last) > 60000) await this.commit(() =>
           db.metadata.put({ key: lastSyncKey, value: new Date().toISOString() }))

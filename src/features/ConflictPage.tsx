@@ -9,6 +9,7 @@ import { localAggregate } from '../infrastructure/sync-reconciliation'
 import type { ResolutionStrategy } from '../infrastructure/sync-state'
 import { ActiveVault } from '../infrastructure/vault'
 import { ConflictHistory, RecordValues } from './RecordPage'
+import { isConfigurationReview, recoverConfiguration, recoveryKey, type RecoveryDecision } from '../infrastructure/configuration-recovery'
 
 export function ConflictPage() {
   const workspace = useWorkspace()
@@ -25,10 +26,16 @@ export function ConflictPage() {
     if (!(workspace instanceof ActiveVault)) return null
     const review = await db.syncConflicts.get(id)
     if (!review) return null
-    const remote = review.remote && localAggregate(review.remote)
-    const parameters = editableParameters(await activeParameters(review.local.log.plantId, db), remote?.measurements ?? [])
+    const shadow = (await db.syncRecords.get(id))?.remote ?? review.remote
+    const remote = shadow && localAggregate(shadow)
+    const log = await db.operationLogs.get(id)
+    const parameters = editableParameters(await activeParameters(review.local.log.plantId, db), remote?.measurements ?? [],
+      log?.originalRequiredParameterIds)
     const archive = await db.syncConflictArchive.where('entityId').equals(id).sortBy('resolvedAt')
-    return { review, remote, parameters, archive }
+    const version = (await db.plants.get(review.local.log.plantId))?.parameterConfigVersion
+    const stored = await db.metadata.get(recoveryKey(id))
+    const resume = stored ? (JSON.parse(stored.value) as { decision: RecoveryDecision }).decision : undefined
+    return { review, remote, parameters, archive, version, resume }
   }, [workspace, db, id])
   if (compared === undefined) return <p role="status">Cargando comparación…</p>
   if (!compared || !(workspace instanceof ActiveVault)) return <p role="alert">Este registro no tiene un conflicto pendiente.</p>
@@ -49,6 +56,16 @@ export function ConflictPage() {
         a.productName !== b.productName || a.samplingPoint !== b.samplingPoint || a.parameterLabel !== b.parameterLabel
     }).map(item => item.parameterLabel))
   const supported = isVersionConflict(review) && remote
+  const recovery = isConfigurationReview(review) && compared.version !== undefined
+  const signature = parameterSignature(parameters)
+  const canResume = compared.resume && compared.resume.remoteVersion === remote?.log.version &&
+    compared.resume.catalogVersion === compared.version && compared.resume.signature === signature
+  const initialRecovery = resolutionInput(local)
+  initialRecovery.readings = Object.fromEntries(parameters.flatMap(parameter => {
+    const item = local.measurements.find(reading => reading.parameterId === parameter.id)
+    return item && item.parameterLabel === parameter.label && item.parameterVersion === parameter.version &&
+      item.unit === parameter.unit ? [[parameter.id, initialRecovery.readings[parameter.id]]] : []
+  }))
   const explanation = review.code === 'not_found' ? 'El registro base no está disponible en el servidor.'
     : review.type === 'configuration_conflict' ? 'El catálogo cambió. Se conservaron las mediciones y sus unidades originales.'
     : review.type === 'authorization_error' ? 'El servidor rechazó la autorización. Comprueba la membresía de este espacio.'
@@ -57,10 +74,10 @@ export function ConflictPage() {
     : 'Todavía no hay una versión autorizada disponible para comparar.'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!supported || !(workspace instanceof ActiveVault) || request.current) return
+    if ((!supported && !recovery) || !(workspace instanceof ActiveVault) || request.current) return
     const fields = new FormData(event.currentTarget)
-    const strategy = fields.get('strategy') as ResolutionStrategy
-    const input = resolutionInput(supported)
+    const strategy = recovery ? 'manual' : fields.get('strategy') as ResolutionStrategy
+    const input = supported ? resolutionInput(supported) : initialRecovery
     if (strategy === 'manual') {
       for (const field of ['date', 'time', 'responsibleName', 'notes', 'maintenanceDescription'] as const) {
         input[field] = String(fields.get(field) ?? '')
@@ -70,6 +87,12 @@ export function ConflictPage() {
         productName: String(fields.get('product:' + parameter.id) ?? ''),
       }]))
     }
+    if (recovery && compared?.version !== undefined) {
+      await resumeRecovery({ entityId: id, detectedAt: review.detectedAt, remoteVersion: remote?.log.version,
+        catalogVersion: compared.version, signature, reason: String(fields.get('reason') ?? ''), input })
+      return
+    }
+    if (!supported) return
     const abort = new AbortController()
     request.current = abort
     setBusy(true)
@@ -88,43 +111,69 @@ export function ConflictPage() {
     }
   }
 
+  async function resumeRecovery(decision: RecoveryDecision) {
+    if (!(workspace instanceof ActiveVault) || request.current) return
+    const abort = new AbortController()
+    request.current = abort
+    setBusy(true)
+    setError('')
+    try {
+      await recoverConfiguration(workspace, decision, abort.signal)
+      if (!abort.signal.aborted) navigate(returnPath)
+    } catch (failure) {
+      if (!abort.signal.aborted) setError(failure instanceof Error ? failure.message : 'No se pudo recuperar la operación.')
+    } finally {
+      request.current = undefined
+      if (!abort.signal.aborted) setBusy(false)
+    }
+  }
+
   return <>
     <Link to={returnPath}>Volver al registro</Link>
     <h1>Resolver conflicto</h1>
     <div className="fields">
-      <section className="card"><h2>Tu corrección</h2><RecordValues {...local} /></section>
+      <section className="card"><h2>Tu registro</h2><RecordValues {...local} /></section>
       {remote && <section className="card"><h2>Versión del servidor</h2>
         <p>Versión {remote.log.version}</p><RecordValues {...remote} />
       </section>}
     </div>
     {remote && <p><strong>Diferencias:</strong> {[...(differs ?? []), ...changedReadings].join(', ') || 'Sin diferencias en los valores'}</p>}
-    {!supported && <p role="status">{explanation}
+    {!supported && !recovery && <p role="status">{explanation}
       Los valores y los pendientes siguen guardados. Sincroniza para actualizar la comparación.</p>}
     {supported && <ResolutionForm key={supported.log.version + ':' + review.detectedAt + ':' + parameterSignature(parameters)} initial={resolutionInput(supported)}
       parameters={parameters} submit={submit} disabled={!online || busy} />}
+    {recovery && <>
+      <p>Catálogo local, versión {compared.version}. Revisa las lecturas anteriores junto con las unidades del formulario.
+        Introduce una medición real para las lecturas incompatibles o deja vacías las opcionales.</p>
+      {canResume && compared.resume && <button type="button" disabled={!online || busy}
+        onClick={() => void resumeRecovery(compared.resume!)}>Reanudar recuperación confirmada</button>}
+      <ResolutionForm key={'config:' + compared.version + ':' + signature + ':' + remote?.log.version}
+        initial={initialRecovery} parameters={parameters} submit={submit} disabled={!online || busy} recovery />
+    </>}
     {!online && <p role="status">Puedes consultar las versiones sin conexión. Conéctate e inicia sesión para resolver.</p>}
     {error && <p role="alert">{error}</p>}
     <ConflictHistory archive={compared.archive} />
   </>
 }
 
-function ResolutionForm({ initial, parameters, submit, disabled }: {
+function ResolutionForm({ initial, parameters, submit, disabled, recovery = false }: {
   initial: ReturnType<typeof resolutionInput>
   parameters: Awaited<ReturnType<typeof activeParameters>>
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>
   disabled: boolean
+  recovery?: boolean
 }) {
-  const [strategy, setStrategy] = useState<ResolutionStrategy>('server')
+  const [strategy, setStrategy] = useState<ResolutionStrategy>(recovery ? 'manual' : 'server')
   const strategyId = useId()
   return <form className="card" onSubmit={submit}>
     <fieldset disabled={disabled}>
       <legend>Decisión de resolución</legend>
-      <label htmlFor={strategyId}>Estrategia</label>
+      {!recovery && <><label htmlFor={strategyId}>Estrategia</label>
       <select id={strategyId} name="strategy" value={strategy} onChange={event => setStrategy(event.target.value as ResolutionStrategy)}>
         <option value="server">Conservar versión del servidor</option>
         <option value="reapply">Volver a aplicar mi corrección</option>
         <option value="manual">Introducir una nueva corrección</option>
-      </select>
+      </select></>}
       <p>Tu intención anterior y su borrador se conservarán en el historial cifrado.
         {strategy !== 'server' && ' La nueva corrección quedará pendiente hasta recibir el acuse del servidor.'}</p>
       {strategy === 'manual' && <div className="fields">

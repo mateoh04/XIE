@@ -47,7 +47,8 @@ const conflict = z.union([
     serverVersion: z.null(), serverSnapshot: z.null(),
   }),
 ])
-const push = z.union([ack, conflict,
+const retired = z.strictObject({ status: z.literal('retired'), operationId: uuid, entityId: uuid, revisionId: uuid, retiredAt: time })
+const push = z.union([ack, conflict, retired,
   z.strictObject({ status: z.literal('forbidden') }),
   z.strictObject({
     status: z.literal('configuration_conflict'), code: z.enum(['snapshot_mismatch', 'unverified_parameter_version']),
@@ -60,6 +61,7 @@ const push = z.union([ack, conflict,
 ])
 export type ChangePage = Extract<z.infer<typeof page>, { status: 'ok' }>
 export type Acknowledgement = z.infer<typeof ack>
+export type Retirement = z.infer<typeof retired>
 export type JournalSnapshot = z.infer<typeof snapshot>
 
 export class SyncProtocolError extends Error {
@@ -76,7 +78,8 @@ export function parsePush(raw: unknown, request: ApplyOperationLogRequest) {
   if (!result.success) throw new SyncProtocolError()
   const value = result.data
   if ('operationId' in value && (value.operationId !== request.operationId || value.entityId !== request.entityId)) throw new SyncProtocolError()
-  if ('revisionId' in value && (value.revisionId !== request.revisionId || value.serverVersion !== request.targetVersion)) throw new SyncProtocolError()
+  if ('revisionId' in value && (value.revisionId !== request.revisionId ||
+      ('serverVersion' in value && value.serverVersion !== request.targetVersion))) throw new SyncProtocolError()
   if ('parameterId' in value && !request.measurements.some(item => item.parameterId === value.parameterId)) throw new SyncProtocolError()
   if ('serverSnapshot' in value && value.serverSnapshot && (!scopeMatches(value.serverSnapshot, {
     ...value.serverSnapshot.log, ...request, id: request.entityId,

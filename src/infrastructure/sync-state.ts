@@ -1,7 +1,8 @@
 import type { Aggregate, Revision } from '../domain/models'
-import type { Acknowledgement, JournalSnapshot } from '../domain/change-protocol'
+import type { Acknowledgement, JournalSnapshot, Retirement } from '../domain/change-protocol'
 import type { OutboxOperation } from '../domain/models'
 import type { Draft } from './database'
+import type { ApplyOperationLogRequest } from '../domain/sync-protocol'
 
 export interface SyncRecord {
   entityId: string
@@ -29,12 +30,14 @@ export interface ConflictArchive {
   entityId: string
   organizationId: string
   conflict: ReviewRecord
-  remote: JournalSnapshot
+  remote?: JournalSnapshot
   strategy: ResolutionStrategy
   reason: string
   actorId: string
   resolvedAt: string
   operations: OutboxOperation[]
+  requests?: ApplyOperationLogRequest[]
+  retirements?: Retirement[]
   draft?: Draft
   supersededIds: string[]
   newOperationId?: string
