@@ -47,6 +47,10 @@ El responsable del proyecto informó el 5 de diciembre de 2026 que generó y abr
 
 El PDF final conservó el primer registro en versión 4 y con **2,9 L/s**, resultado de la resolución previa. Las cifras son observaciones históricas de una validación funcional inicial.
 
+### Seguimiento físico de TASK-004.1
+
+El responsable confirmó desde un iPhone sin conexión la generación del PDF resumido, PDF detallado y Excel de cinco hojas. Los archivos conservaron **9 registros y 36 mediciones**. El resumido ocupó **3 páginas** y el detallado **4**. En ese escenario pudo regresar de los documentos sin iniciar sesión repetidamente. Las comprobaciones restantes de continuidad en iOS siguen abiertas. [BUG-002](known-issues.md#bug-002--continuidad-de-acceso-tras-abrir-un-pdf-en-ios)
+
 ## Mediciones reproducibles
 
 Build local en Windows con Node.js 24. El tamaño mide bytes emitidos sin compresión de transporte.

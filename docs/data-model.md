@@ -4,6 +4,8 @@ La demostración conserva `xie`. Los espacios autenticados almacenan una fila AE
 
 El transporte remoto usa un contrato separado de IndexedDB. PostgreSQL identifica registros, mediciones y revisiones por organización y UUID, y almacena los acuses en `applied_operations`. [Modelo de transporte](sync-protocol.md)
 
+PostgreSQL distingue la versión del catálogo por PTAP de la versión semántica de cada parámetro. El historial administrativo y los acuses de configuración residen fuera del esquema público. [Configuración PTAP](plant-configuration.md)
+
 Dexie administra el esquema versionado de IndexedDB. La versión 1 tiene las siguientes tablas.
 
 | Tabla | Contenido e índices |

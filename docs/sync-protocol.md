@@ -63,3 +63,5 @@ El constructor une el outbox con la revisión local inmutable por `logId` y `tar
 ## Sincronización de TASK-003.3
 
 El cliente autenticado usa este RPC y el diario paginado de TASK-003.3. [Envío y conciliación](sync-engine.md)
+
+El backend de catálogo usa el mismo bloqueo de planta que el RPC operativo. La recuperación de creaciones offline rechazadas y los requisitos al corregir registros históricos se diseñan para TASK-005.2. [Configuración PTAP](plant-configuration.md)
