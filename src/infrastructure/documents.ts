@@ -4,6 +4,7 @@ import type { ActiveVault } from './vault'
 
 const prefix = 'documents:'
 export const documentCatalogKey = prefix + 'catalog'
+export const documentCatalogUpdatedKey = prefix + 'updated-at'
 export const pendingDocumentKey = prefix + 'pending'
 export const documentCopyKey = (id: string) => prefix + 'copy:' + id
 
@@ -44,6 +45,7 @@ export function storeDocumentCatalog(vault: ActiveVault, entries: DocumentEntry[
     }
     const ordered = [...newest.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     await vault.database.metadata.put({ key: documentCatalogKey, value: JSON.stringify(ordered) })
+    await vault.database.metadata.put({ key: documentCatalogUpdatedKey, value: new Date().toISOString() })
     await checkBudget(vault.database)
   })
 }

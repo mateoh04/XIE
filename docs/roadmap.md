@@ -24,7 +24,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-008 | Calendario de obligaciones | Siguiente incremento, pendiente de inicio |
+| TASK-008 | Calendario de obligaciones | Implementado en rama de revisión. Activación alojada pendiente. [Alcance](obligations-calendar.md) |
 | TASK-009 | Orientación y procedimientos administrativos | Propuesto |
 | TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Propuesto |
 | TASK-011 | Validación de usabilidad con gestores reales | Propuesto |

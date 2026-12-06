@@ -137,6 +137,12 @@
     .document-categories button svg { grid-column:1/-1 }
   }
   .document-form { scroll-margin-top:.75rem }
+  .calendar-header { margin-block:1rem .65rem }
+  .calendar-header button { padding-inline:.65rem }
+  .calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; gap:.15rem; margin-block:.65rem }
+  .calendar-days button { padding:0; min-width:0; flex-direction:column; gap:0; border:1px solid var(--line); font-size:.9rem }
+  .calendar-days button small { font-size:.65rem; line-height:1 }
+  .calendar-days button[aria-pressed="true"] { background:var(--forest); color:white }
   .empty { padding:.65rem 0; color:var(--muted) }
   legend { padding:0 .4rem; font-weight:750; color:var(--forest) }
   .reading { display:grid; align-content:start; gap:.65rem }

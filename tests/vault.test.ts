@@ -15,8 +15,35 @@ import { recoverConfiguration, recoveryKey } from '../src/infrastructure/configu
 import { configurationRequestKey, savePlantConfiguration } from '../src/infrastructure/plant-configuration-writer'
 import type { PlantConfigurationRequest } from '../src/domain/plant-configuration'
 import { documentCopyKey, readPendingDocument, releaseDocumentCopy, rememberDocumentCreation, storeDocumentCatalog, storeDocumentCopy } from '../src/infrastructure/documents'
+import { readCalendar, stageActivity, updateCalendar } from '../src/infrastructure/obligations'
+import type { ActivityRequest } from '../src/domain/obligations'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
+
+test('retiene la intención administrativa y el catálogo después de un error y reapertura', async () => {
+  const { scope, catalog } = fixture()
+  const vault = await provision(scope, catalog, passphrase, 7, 10)
+  const id = crypto.randomUUID()
+  const draft: ActivityRequest = { id, requestId: id, expectedVersion: 0,
+    fields: { title: 'Actividad ficticia', category: 'interna', description: '', responsible: '',
+      dueDate: '2026-12-31', plantId: null, aqueductId: null, documentId: null, state: 'pending' } }
+  const time = '2026-12-06T23:00:00Z'
+  const accepted = { ...draft.fields, id, organizationId: scope.organizationId, createdBy: scope.userId,
+    version: 1, createdAt: time, updatedAt: time, completedAt: null }
+  await updateCalendar(vault, current => ({ ...current, activities: [accepted], updatedAt: time }))
+  const uncertain = { ...draft, requestId: crypto.randomUUID(), expectedVersion: 1 }
+  await stageActivity(vault, uncertain)
+  await expect(stageActivity(vault, { ...uncertain, requestId: crypto.randomUUID() })).rejects.toThrow(/solicitud pendiente/)
+  await expect(updateCalendar(vault, current => ({ ...current,
+    activities: [{ ...accepted, description: 'x'.repeat(1024 * 1024) }], pending: undefined,
+  }))).rejects.toThrow(/límite local/)
+  vault.close()
+  const reopened = await unlock(scope, passphrase)
+  try {
+    expect(await readCalendar(reopened.database)).toEqual({ activities: [accepted], updatedAt: time,
+      pending: { request: uncertain, conflict: false } })
+  } finally { reopened.close() }
+})
 
 test('conserva archivos y pendientes cifrados y revierte una escritura documental sin cuota', async () => {
   const { scope, catalog } = fixture()
@@ -66,7 +93,7 @@ test('reintenta una edición con la misma solicitud durable tras perder la respu
     throw new Error('Respuesta perdida')
   }).mockResolvedValueOnce({ status: 'already_applied', requestId: request.requestId, version: 2, changed: true })
   const connect = async (): Promise<SyncTransport> => ({
-    membership: vi.fn(), documents: vi.fn(), configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: vi.fn(), documents: vi.fn(), activities: vi.fn(), configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     resolveOrRetire: vi.fn(), push: vi.fn(), pull: vi.fn(), recoverReceipt: vi.fn(), applyConfiguration,
     configurationForEditing: async () => ({ status: 'ok', plantId, organizationId: scope.organizationId,
       version, canManage: permitted, parameters: [] }),
@@ -119,7 +146,7 @@ test('reanuda una creación retirada y archiva su cadena tras reabrir la bóveda
   const retired = new Set<string>()
   let interrupt = true
   const connect = async (): Promise<SyncTransport> => ({
-    membership: vi.fn(), documents: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: vi.fn(), documents: vi.fn(), activities: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
     push: vi.fn(), recoverReceipt: vi.fn(),
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
@@ -191,7 +218,7 @@ test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el a
     revisionId: immutable.revisionId, appliedAt: log.createdAt,
   } : undefined)
   const connect = async (): Promise<SyncTransport> => ({
-    membership: async () => {}, documents: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: async () => {}, documents: vi.fn(), activities: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     push: vi.fn(), recoverReceipt, resolveOrRetire: vi.fn(), configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
   })

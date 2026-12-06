@@ -98,6 +98,36 @@ test('aplica y lee el contrato de configuración versionada con una sesión ordi
     expect(await docs('list')).toMatchObject({ status: 'listed', documents: [{ id: docId }] })
     expect(JSON.stringify(await docs('list'))).not.toContain(creation.content)
     expect(await docs('download', { id: docId })).toEqual({ status: 'downloaded', id: docId, content: creation.content })
+    const activities = async (action: string, body: object = {}, tenant = organizationId) =>
+      (await pg.query<{ data: unknown }>('select public.manage_organization_activity($1,$2,$3) as data',
+        [tenant, action, JSON.stringify(body)])).rows[0].data
+    const activityId = crypto.randomUUID()
+    const planFields = { ...fields, dueDate: '2028-02-29', responsible: 'Gestor ficticio', documentId: docId, state: 'pending' }
+    const activity = { id: activityId, requestId: activityId, expectedVersion: 0, fields: {
+      title: planFields.title, category: planFields.category, description: planFields.description,
+      aqueductId: planFields.aqueductId, plantId: planFields.plantId, dueDate: planFields.dueDate,
+      responsible: planFields.responsible, documentId: planFields.documentId, state: planFields.state,
+    } }
+    const initialActivity = await activities('save', activity)
+    expect(initialActivity).toMatchObject({ status: 'saved', activity: { ...activity.fields, version: 1, createdBy: actor, completedAt: null } })
+    expect(await activities('save', activity)).toEqual(initialActivity)
+    expect(await activities('save', { ...activity, fields: { ...activity.fields, responsible: 'Otra intención' } }))
+      .toEqual({ status: 'id_reused' })
+    const editActivity = (expectedVersion: number, state: string) => ({
+      ...activity, expectedVersion, requestId: crypto.randomUUID(), fields: { ...activity.fields, state },
+    })
+    const complete = editActivity(1, 'completed')
+    const completed = await activities('save', complete)
+    expect(completed).toMatchObject({ status: 'saved', activity: { version: 2, completedAt: expect.any(String), plantId } })
+    expect(await activities('save', complete)).toEqual(completed)
+    expect(await activities('save', editActivity(1, 'archived'))).toEqual({ status: 'conflict' })
+    expect(await activities('save', editActivity(2, 'archived'))).toMatchObject({ status: 'saved', activity: { state: 'archived' } })
+    expect(await activities('save', editActivity(3, 'pending'))).toMatchObject({ status: 'saved', activity: { state: 'pending', completedAt: null, plantId } })
+    expect(await activities('list')).toMatchObject({ status: 'listed', activities: [{ id: activityId, version: 4 }] })
+    expect(await activities('list', {}, crypto.randomUUID())).toEqual({ status: 'forbidden' })
+    const otherId = crypto.randomUUID()
+    expect(await activities('save', { ...activity, id: otherId, requestId: otherId, fields: { ...activity.fields, documentId: otherId } }))
+      .toEqual({ status: 'invalid' })
     expect(await docs('download', { id: docId }, crypto.randomUUID())).toEqual({ status: 'forbidden' })
     expect(await docs('create', { ...creation, id: crypto.randomUUID(), fields: { ...fields, aqueductId: crypto.randomUUID() } }))
       .toEqual({ status: 'invalid' })
@@ -114,8 +144,10 @@ test('aplica y lee el contrato de configuración versionada con una sesión ordi
     await expect(pg.query('select * from xie_docs.contents')).rejects.toThrow(/permission denied/)
     await pg.exec('reset role; update public.organization_members set active = false; set role authenticated;')
     expect(await docs('list')).toEqual({ status: 'forbidden' })
+    expect(await activities('list')).toEqual({ status: 'forbidden' })
     await pg.exec('reset role; set role anon;')
     await expect(docs('list')).rejects.toThrow(/permission denied/)
+    await expect(activities('list')).rejects.toThrow(/permission denied/)
   } finally { await pg.close() }
 }, 30_000)
 

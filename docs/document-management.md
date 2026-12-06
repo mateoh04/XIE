@@ -26,4 +26,4 @@ La creación exige conexión y guarda antes del envío una sola solicitud cifrad
 2. Tras autorización explícita y con respaldo del esquema, revisa las migraciones pendientes mediante `supabase db push --linked --dry-run` contra el proyecto confirmado.
 3. Tras aplicar la migración en la ventana acordada, verifica el RPC, los permisos con gestores ordinarios y la interoperabilidad con las versiones de frontend anterior y nueva. Valida la descarga física en los dispositivos del piloto.
 
-Los informes preparados por XIE se pueden descargar y cargar manualmente con la categoría **Informes operativos**, conservando su archivo y sus advertencias. El acceso directo desde el exportador y el calendario quedan como ampliaciones.
+Los informes preparados por XIE se pueden descargar y cargar manualmente con la categoría **Informes operativos**, conservando su archivo y sus advertencias. El acceso directo desde el exportador queda como ampliación. El calendario consulta los vencimientos documentales activos desde el catálogo. [Calendario de obligaciones](obligations-calendar.md)

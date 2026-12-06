@@ -6,6 +6,8 @@ El transporte remoto usa un contrato separado de IndexedDB. PostgreSQL identific
 
 PostgreSQL almacena documentos por organización y UUID en `xie_docs`, con metadatos versionados, contenido binario separado y revisiones auditadas. La bóveda reutiliza `metadata` para el catálogo, copias expresas y una solicitud incierta. [Modelo documental](document-management.md)
 
+Las actividades administrativas y sus revisiones residen en `xie_calendar`. La fecha es civil y los UUID relacionan organización, acueducto, planta y documento. La bóveda usa una entrada de metadatos para el catálogo y la solicitud pendiente. Los vencimientos se derivan del catálogo documental. [Calendario de obligaciones](obligations-calendar.md)
+
 PostgreSQL distingue la versión del catálogo por PTAP de la versión semántica de cada parámetro. El historial administrativo y los acuses de configuración residen fuera del esquema público. [Configuración PTAP](plant-configuration.md)
 
 Dexie administra el esquema versionado de IndexedDB. La versión 1 tiene las siguientes tablas.
