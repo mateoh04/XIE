@@ -27,8 +27,9 @@ test('mantiene navegación y formularios accesibles desde 320 px hasta escritori
     await expect(time).toBeFocused()
     expect(await withinViewport(), `Registro a ${width}px`).toBe(true)
     if (width === 390) await page.screenshot({ path: testInfo.outputPath('nuevo-registro-390.png') })
-    for (const name of ['Historial', 'Informes', 'Ajustes']) {
-      await nav.getByRole('link', { name, exact: true }).click()
+    for (const name of ['Historial', 'Informes', 'Documentos', 'Ajustes']) {
+      if (width < 860 && (name === 'Ajustes' || name === 'Documentos')) await nav.getByRole('link', { name: 'Más' }).click()
+      await page.getByRole('link', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       expect(await withinViewport(), `${name} a ${width}px`).toBe(true)
       if (width === 390) await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-390.png`) })
@@ -39,6 +40,7 @@ test('mantiene navegación y formularios accesibles desde 320 px hasta escritori
 test('consulta la configuración de demostración después de recargar sin conexión', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  if (await page.getByRole('link', { name: 'Más', exact: true }).isVisible()) await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
   await context.setOffline(true)
   await page.reload()
@@ -46,6 +48,24 @@ test('consulta la configuración de demostración después de recargar sin conex
   await expect(configuration.getByText('Catálogo de demostración.')).toBeVisible()
   await expect(configuration.getByText('Caudal', { exact: true })).toBeVisible()
   await expect(configuration.getByText('La edición está deshabilitada.')).toBeVisible()
+})
+
+test('consulta y filtra documentos ficticios sin conexión', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Consultar documentos' }).click()
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill('ejemplo-filtros')
+  await expect(page.getByRole('link', { name: /limpieza de filtros/ })).toHaveCount(1)
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('informes')
+  await expect(page.getByText('No hay documentos para estos filtros.')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('interna')
+  await page.getByRole('combobox', { name: 'Disponibilidad', exact: true }).selectOption('offline')
+  await page.getByRole('link', { name: /limpieza de filtros/ }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descargar archivo', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('ejemplo-filtros.png')
 })
 
 test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {
@@ -172,7 +192,7 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
   expect(await demoCounts(page)).toEqual(counts)
 })
 
-test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request }) => {
+test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request, browser, baseURL }) => {
   const manifest = await request.get('/manifest.webmanifest')
   expect(manifest.ok()).toBe(true)
   expect(await manifest.json()).toMatchObject({ name: 'XIE', display: 'standalone', start_url: '/' })
@@ -191,6 +211,29 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
   await expect(page.getByRole('heading', { name: 'Acceso de organizaciones', exact: true })).toBeVisible()
   await page.goto('/historial')
   await expect(page.getByRole('heading', { name: 'Historial', exact: true })).toBeVisible()
+  const hosting = JSON.parse(await readFile('vercel.json', 'utf8')) as {
+    rewrites: { source: string; destination: string }[]
+    headers: { source: string; headers: { key: string; value: string }[] }[]
+  }
+  const sections = hosting.headers.find(rule => rule.source.startsWith('/:section('))
+  const sectionNames = sections?.source.match(/\(([^)]+)\)/)?.[1].split('|')
+  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas']))
+  expect(sections?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
+  const noWorker = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  try {
+    for (const [url, source, heading] of [
+      ['/documentos', '/documentos', 'Documentos'],
+      ['/documentos/filtros', '/documentos/:id', 'Ejemplo de limpieza de filtros'],
+      ['/mas', '/mas', 'Más'],
+    ]) {
+      expect(hosting.rewrites).toContainEqual({ source, destination: '/index.html' })
+      const entry = await noWorker.newPage()
+      expect((await entry.goto(url))?.status()).toBe(200)
+      await expect(entry.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+      expect(await entry.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+      await entry.close()
+    }
+  } finally { await noWorker.close() }
 })
 
 test('una actualización del service worker espera confirmación y conserva el borrador', async ({ page, baseURL }) => {
@@ -281,7 +324,8 @@ test('persiste registros, revisiones y operaciones sin conexión', async ({ page
   await page.goto(offlineRecord)
   await expect(page.getByText('0 L/s').filter({ visible: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Ajustes' }).click()
+  if (await page.getByRole('link', { name: 'Más', exact: true }).isVisible()) await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
   await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
 })
 

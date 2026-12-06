@@ -22,7 +22,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-007 | Gestión documental | Siguiente incremento, pendiente de inicio |
+| TASK-007 | Gestión documental | Implementado en rama de revisión. Activación alojada pendiente. [Alcance](document-management.md) |
 | TASK-008 | Calendario de obligaciones | Propuesto |
 | TASK-009 | Orientación y procedimientos administrativos | Propuesto |
 | TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Propuesto |

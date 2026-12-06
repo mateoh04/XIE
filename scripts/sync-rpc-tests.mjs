@@ -437,4 +437,58 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   const fenceFacts = facts(b)
   assert.ok(!fenceFacts.logs?.some(item => item.id === delayed.entityId))
   assert.ok(!fenceFacts.receipts?.some(item => item.operation_id === delayed.operationId))
+
+  console.log('Documentos: cuota concurrente y aislamiento')
+  const documentary = async (connection, organization, action, request = {}) => {
+    const result = await connection.rpc('manage_organization_document', { organization, action, request })
+    assert.ok(!result.error, 'El RPC documental devolvió un error de transporte.')
+    return result.data
+  }
+  // Fill the count budget with archived fixtures; only one new transaction may claim the last slot.
+  query(`with fixtures as (insert into xie_docs.documents
+    select '${b.org}',gen_random_uuid(),'{"archived":true}'::jsonb,1,sha256('fixture'::bytea)
+    from generate_series(1,99) returning 1) select to_jsonb(count(*)) from fixtures`)
+  const documentRequest = () => ({
+    id: id(), name: 'ficticio.pdf', mime: 'application/pdf', content: Buffer.from('%PDF-1.4\nEjemplo ficticio').toString('base64'),
+    fields: { title: 'Prueba de cuota', description: '', category: 'interna', aqueductId: b.aqueduct, plantId: b.plant,
+      documentDate: null, expiresOn: null, archived: false },
+  })
+  const requests = [documentRequest(), documentRequest()]
+  const loads = await Promise.all(requests.map(request => documentary(userB, b.org, 'create', request)))
+  assert.deepEqual(loads.map(item => item.status).sort(), ['quota', 'saved'])
+  const winner = loads.findIndex(item => item.status === 'saved')
+  assert.deepEqual(await documentary(userB, b.org, 'create', requests[winner]), loads[winner])
+  assert.deepEqual(await documentary(userA, b.org, 'download', { id: requests[winner].id }), { status: 'forbidden' })
+  assert.deepEqual(await documentary(userA, b.org, 'list'), { status: 'forbidden' })
+  const ownCatalog = await documentary(userA, a.org, 'list')
+  assert.equal(ownCatalog.status, 'listed')
+  assert.ok(ownCatalog.documents.every(item => item.organizationId === a.org && item.id !== requests[winner].id))
+  const originalDocument = requests[winner]
+  const revision = { id: originalDocument.id, expectedVersion: 1, fields: { ...originalDocument.fields, archived: true } }
+  assert.deepEqual(await documentary(userA, b.org, 'update', revision), { status: 'forbidden' })
+  const ownScopeRevision = { ...revision, fields: { ...revision.fields, aqueductId: a.aqueduct, plantId: a.plant } }
+  assert.deepEqual(await documentary(userA, a.org, 'update', ownScopeRevision), { status: 'not_found' })
+  const foreignRelationship = documentRequest()
+  foreignRelationship.fields.aqueductId = a.aqueduct
+  foreignRelationship.fields.plantId = a.plant
+  assert.deepEqual(await documentary(userB, b.org, 'create', foreignRelationship), { status: 'invalid' })
+  const edits = await Promise.all(['Primera edición', 'Segunda edición'].map(title =>
+    documentary(userB, b.org, 'update', { ...revision, fields: { ...revision.fields, title } })))
+  assert.deepEqual(edits.map(item => item.status).sort(), ['conflict', 'saved'])
+  const archived = edits.find(item => item.status === 'saved').document
+  assert.equal(archived.archived, true)
+  assert.equal(archived.version, 2)
+  const restored = await documentary(userB, b.org, 'update', { ...revision, expectedVersion: 2, fields: originalDocument.fields })
+  assert.equal(restored.status, 'saved')
+  assert.equal(restored.document.archived, false)
+  assert.equal(restored.document.sha256, archived.sha256)
+  // An organization with 15 full-sized fixtures must reject even one extra byte.
+  query(`with fixtures as (insert into xie_docs.documents
+    select '${d.org}',gen_random_uuid(),'{"archived":true}'::jsonb,2097152,sha256('fixture'::bytea)
+    from generate_series(1,15) returning 1) select to_jsonb(count(*)) from fixtures`)
+  const full = documentRequest()
+  full.fields.aqueductId = null
+  full.fields.plantId = null
+  const ownerD = d.org === c.org ? manager : peer
+  assert.deepEqual(await documentary(ownerD, d.org, 'create', full), { status: 'quota' })
 }

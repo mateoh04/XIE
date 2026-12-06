@@ -7,6 +7,7 @@ import { config, supabase } from './supabase'
 import type { VaultScope } from './vault'
 import { readPlantConfiguration, readPlantRevisions } from './plant-configuration-reader'
 import { plantConfigurationResult, type PlantConfigurationRequest } from '../domain/plant-configuration'
+import { documentResponse } from '../domain/documents'
 
 export class SyncFault extends Error {
   constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
@@ -51,6 +52,21 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
   }
   return {
     membership,
+    async documents(action: 'list' | 'download' | 'create' | 'update', request: object = {}) {
+      const result = await client.rpc('manage_organization_document', {
+        organization: scope.organizationId, action, request,
+      }).abortSignal(deadline())
+      signal.throwIfAborted()
+      if (result.status === 404 && result.error?.code === 'PGRST202') return undefined
+      checkError(result)
+      const parsed = documentResponse.safeParse(result.data)
+      if (!parsed.success) throw new SyncProtocolError()
+      const value = parsed.data
+      const entries = value.status === 'listed' ? value.documents : value.status === 'saved' ? [value.document] : []
+      if (entries.some(item => item.organizationId !== scope.organizationId) ||
+          new Set(entries.map(item => item.id)).size !== entries.length) throw new SyncProtocolError()
+      return value
+    },
     async catalog() { return organizationCatalog(client, scope.organizationId, deadline()) },
     async configurationHistory(plant: string, afterVersion: number) {
       const snapshot = await readPlantConfiguration(client, scope.organizationId, plant, deadline())

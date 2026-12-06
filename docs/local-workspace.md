@@ -39,3 +39,7 @@ La bóveda se sincroniza en primer plano con una sesión remota válida. El hist
 ## Archivo de conflictos y capacidad
 
 El formato 3 añade un archivo cifrado. Los formatos 1 y 2 se autentican con sus datos asociados originales y se migran al guardar. La confirmación guarda el archivo, la versión adoptada y el pendiente nuevo juntos. La capacidad se mide sobre la última instantánea durable y avisa al 80 % de 12 MiB, de forma independiente de la cuota del navegador. Si falta espacio, conserva el último estado y el cursor. No hay exportación ni restauración de bóvedas.
+
+## Documentos
+
+Cada bóveda conserva su catálogo documental, una solicitud de creación incierta y las copias que el gestor haya pedido expresamente. El presupuesto documental de 3 MiB cuenta el JSON y base64 y comparte el límite global de 12 MiB. Las escrituras usan la comparación de revisión y el guardado cifrado existentes, sin cambiar el formato. [Gestión documental](document-management.md)

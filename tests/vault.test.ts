@@ -14,8 +14,41 @@ import type { JournalSnapshot } from '../src/domain/change-protocol'
 import { recoverConfiguration, recoveryKey } from '../src/infrastructure/configuration-recovery'
 import { configurationRequestKey, savePlantConfiguration } from '../src/infrastructure/plant-configuration-writer'
 import type { PlantConfigurationRequest } from '../src/domain/plant-configuration'
+import { documentCopyKey, readPendingDocument, releaseDocumentCopy, rememberDocumentCreation, storeDocumentCatalog, storeDocumentCopy } from '../src/infrastructure/documents'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
+
+test('conserva archivos y pendientes cifrados y revierte una escritura documental sin cuota', async () => {
+  const { scope, catalog } = fixture()
+  const vault = await provision(scope, catalog, passphrase, 7, 10)
+  const id = crypto.randomUUID()
+  const request = { id, name: 'ficticio.pdf', mime: 'application/pdf', content: 'A'.repeat(2796204),
+    fields: { title: 'Ejemplo', description: '', category: 'interna' as const, archived: false,
+      aqueductId: null, plantId: null, documentDate: null, expiresOn: null } }
+  await rememberDocumentCreation(vault, request)
+  await storeDocumentCopy(vault, id, 'YWJj')
+  await expect(storeDocumentCopy(vault, crypto.randomUUID(), 'A'.repeat(350000))).rejects.toThrow('límite local')
+  const put = IDBObjectStore.prototype.put
+  const failure = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+    if (this.name === 'vaults') throw new DOMException('Cuota ficticia', 'QuotaExceededError')
+    return put.call(this, value, key)
+  })
+  try {
+    await expect(storeDocumentCatalog(vault, [], id)).rejects.toThrow(/espacio suficiente/)
+    await expect(releaseDocumentCopy(vault, id)).rejects.toThrow(/espacio suficiente/)
+    expect((await vault.database.metadata.get(documentCopyKey(id)))?.value).toBe('YWJj')
+  } finally { failure.mockRestore() }
+  expect(await readPendingDocument(vault.database)).toEqual(request)
+  vault.close()
+  const reopened = await unlock(scope, passphrase)
+  try {
+    expect((await reopened.database.metadata.get(documentCopyKey(id)))?.value).toBe('YWJj')
+    expect(await readPendingDocument(reopened.database)).toEqual(request)
+    await releaseDocumentCopy(reopened, id)
+    expect(await reopened.database.metadata.get(documentCopyKey(id))).toBeUndefined()
+    expect(await readPendingDocument(reopened.database)).toEqual(request)
+  } finally { reopened.close() }
+})
 
 test('reintenta una edición con la misma solicitud durable tras perder la respuesta', async () => {
   const { scope, catalog, parameterId } = fixture()
@@ -33,7 +66,7 @@ test('reintenta una edición con la misma solicitud durable tras perder la respu
     throw new Error('Respuesta perdida')
   }).mockResolvedValueOnce({ status: 'already_applied', requestId: request.requestId, version: 2, changed: true })
   const connect = async (): Promise<SyncTransport> => ({
-    membership: vi.fn(), configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: vi.fn(), documents: vi.fn(), configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     resolveOrRetire: vi.fn(), push: vi.fn(), pull: vi.fn(), recoverReceipt: vi.fn(), applyConfiguration,
     configurationForEditing: async () => ({ status: 'ok', plantId, organizationId: scope.organizationId,
       version, canManage: permitted, parameters: [] }),
@@ -86,7 +119,7 @@ test('reanuda una creación retirada y archiva su cadena tras reabrir la bóveda
   const retired = new Set<string>()
   let interrupt = true
   const connect = async (): Promise<SyncTransport> => ({
-    membership: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: vi.fn(), documents: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
     push: vi.fn(), recoverReceipt: vi.fn(),
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
@@ -158,7 +191,7 @@ test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el a
     revisionId: immutable.revisionId, appliedAt: log.createdAt,
   } : undefined)
   const connect = async (): Promise<SyncTransport> => ({
-    membership: async () => {}, catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    membership: async () => {}, documents: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
     push: vi.fn(), recoverReceipt, resolveOrRetire: vi.fn(), configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
   })

@@ -75,6 +75,35 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   })
   expect(storage).toEqual({ encrypted: true, plaintextDatabase: false })
 
+  const documentTitle = 'Documento ficticio ' + crypto.randomUUID().slice(0, 8)
+  const documentContents = Buffer.from('%PDF-1.4\nArchivo ficticio de pruebas')
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'cargar documento y reintentar tras perder la respuesta' })
+  async function documents() {
+    const more = page.getByRole('link', { name: 'Más', exact: true })
+    if (await more.isVisible()) await more.click()
+    await page.getByRole('link', { name: 'Documentos', exact: true }).click()
+  }
+  await documents()
+  await page.getByRole('button', { name: 'Añadir documento', exact: true }).click()
+  await page.getByLabel('Título', { exact: true }).fill(documentTitle)
+  await page.getByLabel('Archivo · máximo 2 MiB').setInputFiles({
+    name: 'documento-ficticio.pdf', mimeType: 'application/pdf', buffer: documentContents,
+  })
+  let lostResponse = false
+  await context.route('**/rest/v1/rpc/manage_organization_document', async route => {
+    if (lostResponse || route.request().postDataJSON()?.action !== 'create') { await route.continue(); return }
+    lostResponse = true
+    const response = await route.fetch()
+    await response.dispose()
+    await route.abort()
+  })
+  await page.getByRole('button', { name: 'Guardar documento', exact: true }).click()
+  await page.getByRole('button', { name: 'Reintentar carga' }).click()
+  await expect(page.getByRole('link', { name: new RegExp(documentTitle) })).toHaveCount(1)
+  await page.getByRole('link', { name: new RegExp(documentTitle) }).click()
+  await page.getByRole('button', { name: 'Guardar para consultar sin conexión' }).click()
+  await expect(page.getByText('Copia disponible sin conexión.', { exact: true })).toBeVisible()
+
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Espacio de trabajo bloqueado' })).toBeVisible()
@@ -87,6 +116,19 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByRole('alert')).toContainText('frase de acceso es incorrecta')
   await openVault(page, passphrase)
   await expect(page.getByText('Acceso local sin conexión', { exact: true })).toBeVisible()
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'consultar y liberar la copia después de reabrir sin red' })
+  await documents()
+  await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill(documentTitle)
+  await page.getByRole('link', { name: new RegExp(documentTitle) }).click()
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descargar archivo' }).click()
+  const downloaded = await downloading
+  expect(await readFile((await downloaded.path())!)).toEqual(documentContents)
+  await page.getByRole('button', { name: 'Liberar copia local' }).click()
+  await expect(page.getByText('Archivo disponible en línea', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Descargar archivo' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click()
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'regresión de bitácora e informes tras la copia documental' })
   await save(page, 'Operador ficticio sin red', '1,25')
   // A full navigation (including browser history) starts locked.
   await page.getByRole('link', { name: 'Historial', exact: true }).click()
@@ -98,7 +140,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByText('3,75 L/s').filter({ visible: true })).toBeVisible()
   await page.getByText('Versión 1 · Creación del registro').click()
   await expect(page.getByText('0 L/s')).toBeVisible()
-  await page.getByRole('link', { name: 'Ajustes' }).click()
+  if (await page.getByRole('link', { name: 'Más', exact: true }).isVisible()) await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
   const configuration = page.getByRole('region', { name: 'Configuración de PTAP' })
   await expect(configuration.getByText(/Copia local · Versión \d+/)).toBeVisible()
   await expect(configuration.getByText('Caudal', { exact: true })).toBeVisible()
@@ -125,6 +168,7 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   expect(operators.includes('Operador ficticio de la demostración')).toBe(false)
   expect(operators.includes(process.env.XIE_TEST_USER_A)).toBe(false)
   const reportUrl = page.url()
+  if (await page.getByRole('link', { name: 'Más', exact: true }).isVisible()) await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
   await expect(page.getByRole('link', { name: /Pendiente de sincronización/ })).toHaveCount(3)
 
