@@ -8,6 +8,7 @@ import { parseDecimal, validateLog, type LogInput } from '../src/domain/validati
 import { RecordValues } from '../src/features/RecordPage'
 import type { Parameter } from '../src/domain/models'
 import { classifyStorageError } from '../src/infrastructure/storage-diagnostics'
+import { localTime, operationalTime, sameOperationalInstant } from '../src/domain/time'
 
 let db: XieDatabase
 let input: LogInput
@@ -30,6 +31,22 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); await db.delete() })
 
 describe('validación operativa', () => {
+  it('conserva segundos y fracciones al corregir solo una medición y distingue un cambio real', async () => {
+    const log = await saveLog(db, input)
+    const recordedAt = '2025-03-10T23:30:47.123456Z'
+    await db.operationLogs.update(log.id, { recordedAt })
+    const [date, time] = localTime(new Date(recordedAt)).split('T')
+    expect(operationalTime(date, time)).toBe('2025-03-10T23:30:00.000Z')
+    const correction = (version: number) => ({ id: log.id, expectedVersion: version, reason: 'Corrección ficticia' })
+    const first = await saveLog(db, { ...input, date, time, readings: { [flow.id]: { value: '2' } } }, { correction: correction(1) })
+    expect(first.recordedAt).toBe(recordedAt)
+    expect(sameOperationalInstant(first.recordedAt, '2025-03-10T18:30:47.123456-05:00')).toBe(true)
+    expect(sameOperationalInstant(first.recordedAt, '2025-03-10T23:30:47.123457Z')).toBe(false)
+    const second = await saveLog(db, { ...input, date, time: '18:31' }, { correction: correction(2) })
+    expect(second.recordedAt).toBe('2025-03-10T23:31:00.000Z')
+    expect(sameOperationalInstant(first.recordedAt, second.recordedAt)).toBe(false)
+  })
+
   it('aplica la política original descargada sin reinterpretar la unidad histórica', async () => {
     const created = await saveLog(db, input)
     await db.operationLogs.update(created.id, { originalRequiredParameterIds: [flow.id] })

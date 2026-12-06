@@ -6,6 +6,36 @@ import { once } from 'node:events'
 import { pdfContent } from '../pdf-content'
 import { downloadPreparedReport } from '../report-download'
 
+test('mantiene navegación y formularios accesibles desde 320 px hasta escritorio', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Navegación principal' })
+  const withinViewport = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  for (const width of [320, 375, 390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 860 })
+    await nav.getByRole('link', { name: 'Inicio', exact: true }).click()
+    await expect(nav.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page')
+    expect(await withinViewport(), `Inicio a ${width}px`).toBe(true)
+    expect(await nav.evaluate(element => getComputedStyle(element.parentElement!).position)).toBe(width < 860 ? 'fixed' : 'sticky')
+    const box = await nav.getByRole('link', { name: 'Inicio', exact: true }).boundingBox()
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    if (width === 390 || width === 1280) await page.screenshot({ path: testInfo.outputPath(`inicio-${width}.png`) })
+    await page.getByRole('link', { name: 'Nuevo registro', exact: true }).click()
+    const date = page.getByLabel('Fecha de operación')
+    const time = page.getByLabel('Hora de operación')
+    await expect(date).toBeVisible()
+    await time.focus()
+    await expect(time).toBeFocused()
+    expect(await withinViewport(), `Registro a ${width}px`).toBe(true)
+    if (width === 390) await page.screenshot({ path: testInfo.outputPath('nuevo-registro-390.png') })
+    for (const name of ['Historial', 'Informes', 'Ajustes']) {
+      await nav.getByRole('link', { name, exact: true }).click()
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+      expect(await withinViewport(), `${name} a ${width}px`).toBe(true)
+      if (width === 390) await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-390.png`) })
+    }
+  }
+})
+
 test('consulta la configuración de demostración después de recargar sin conexión', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()

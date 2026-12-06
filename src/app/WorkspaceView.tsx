@@ -39,6 +39,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
     { path: '/ajustes', title: 'Ajustes', icon: SettingsIcon },
   ]
   return <div className="shell">
+    <a className="skip-link button" href="#contenido">Ir al contenido</a>
     <aside className="sidebar">
       <NavLink className="brand" to={workspacePath('/') + suffix}><img width="40" height="40" alt="Ícono provisional de XIE" src="/icons/xie.svg" />XIE</NavLink>
       <nav aria-label="Navegación principal">{nav.map(({ path, title, icon: Icon }) =>
@@ -46,14 +47,16 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
       )}</nav>
     </aside>
     <div className="workspace">
-      <header className="topbar"><span className="badge">{identity ? 'Espacio de organización' : 'Modo demostración'}</span>
-        {controls ?? <NavLink to="/acceso">Acceso de organizaciones</NavLink>}
+      <header className="topbar"><div className="topbar-context"><NavLink className="brand mobile-brand" to={workspacePath('/') + suffix}>
+        <img src="/icons/xie.svg" width="32" height="32" alt="" />XIE</NavLink>
+        <span className="badge">{identity ? 'Espacio de organización' : 'Modo demostración'}</span></div>
         <span className="connection">{online ? <Wifi size={17} /> : <WifiOff size={17} />}{online ? 'En línea' : 'Sin conexión'}</span>
+        {controls ?? <NavLink to="/acceso">Acceso de organizaciones</NavLink>}
       </header>
-      <main id="contenido">
+      <main id="contenido" tabIndex={-1}>
         {syncPanel}
         <section className="context" aria-label="Selección de planta">
-          <div><span>Organización</span><strong>{organization.name}</strong></div>
+          <div className="context-organization"><span>Organización</span><strong>{organization.name}</strong></div>
           <label>Acueducto<select value={aqueduct.id} onChange={event => navigate(selectionPath + '?acueducto=' + event.target.value)}>
             {catalog.aqueducts.filter(item => catalog.plants.some(itemPlant => itemPlant.aqueductId === item.id))
               .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}

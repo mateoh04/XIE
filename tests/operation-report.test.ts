@@ -192,6 +192,20 @@ test('resume nueve operaciones con cobertura, gráfica, ceros y menos páginas',
   if (process.env.XIE_REPORT_BENCHMARK === '1') console.info({ summarizedPages: pages(summary), detailedPages: pages(detailed) })
 })
 
+test('distingue series con el mismo nombre sin exponer los códigos en el PDF resumido', () => {
+  const codes = ['p_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'p_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb']
+  const report = exampleReport(codes.map((parameterCode, index) => ({ ...example, id: 'ficticio-' + index,
+    readings: [{ ...measurement, parameterCode }] })))
+  const summary = pdfContent(Buffer.from(exportPdf(report)))
+  const detailed = pdfContent(Buffer.from(exportPdf(report, 'detailed')))
+  expect(summary).toContain('Serie 1')
+  expect(summary).toContain('Serie 2')
+  for (const code of codes) {
+    expect(summary).not.toContain(code)
+    expect(detailed).toContain(code)
+  }
+})
+
 test.each([40, 300])('genera archivos para %i registros con cinco lecturas por registro', async count => {
   const report = exampleReport(Array.from({ length: count }, (_, index) => ({
     ...example, id: 'registro-ficticio-' + index, responsibleName: 'Responsable de prueba',

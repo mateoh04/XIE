@@ -12,7 +12,9 @@
 | TASK-DEMO.3 | Documentación de la validación inicial | Entregada en este incremento documental. La validación del producto sigue siendo parcial. |
 | TASK-004 | Exportación offline de informes PDF y Excel | Implementado. Validación física inicial comunicada en Windows e iPhone. |
 | TASK-004.1 | Informes resumidos y detallados, consolidación y continuidad de acceso | Implementado. Validación física offline comunicada en iPhone. |
-| TASK-005.1 | Backend seguro y versionado de configuración PTAP | Implementado en desarrollo. Activación alojada pendiente de TASK-005.2. |
+| TASK-005.1 | Backend seguro y versionado de configuración PTAP | Implementado y desplegado con TASK-005.2. |
+| TASK-005.2 | Interfaz, catálogo versionado y recuperación de operaciones offline | Desplegado. Validación inicial en PC e iPhone comunicada por el responsable. [Evidencia](validation/hosted-plant-configuration-2026-12-06.md) |
+| TASK-006 | Sistema visual, navegación móvil, conflictos, presentación de informes y BUG-001 | Implementado en rama de revisión. Validación física de la interfaz pendiente. |
 
 Consulta el alcance y las comprobaciones pendientes en el [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md). El [registro de incidencias](known-issues.md) conserva BUG-001 y las mejoras de experiencia móvil y mantenimiento técnico.
 
@@ -20,8 +22,6 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-005.2 | Interfaz, actualización de catálogo y recuperación de operaciones offline | Incluye requisitos históricos, recuperación reanudable, retiro de operaciones y edición idempotente. Activación alojada pendiente. |
-| TASK-006 | Experiencia de usuario, interfaz móvil y corrección de incidencias | Propuesto |
 | TASK-007 | Gestión documental | Propuesto |
 | TASK-008 | Calendario de obligaciones | Propuesto |
 | TASK-009 | Orientación y procedimientos administrativos | Propuesto |
@@ -29,4 +29,4 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 | TASK-011 | Validación de usabilidad con gestores reales | Propuesto |
 | TASK-012 | Correcciones finales y preparación del piloto | Propuesto |
 
-La prioridad alta de investigación de BUG-001 debe considerarse al planificar el trabajo de incidencias. Las verificaciones pendientes pueden planificarse en paralelo a futuros incrementos cuando exista un entorno de prueba autorizado.
+La regresión de BUG-001 está incorporada en TASK-006. Las verificaciones físicas pendientes siguen registradas en el listado de incidencias.

@@ -1,6 +1,6 @@
 import type { Aggregate, Log, Measurement, OutboxOperation, Parameter, Scope } from '../domain/models'
 import { correctionReason, validateLog, validateReading, type LogInput } from '../domain/validation'
-import { localTime } from '../domain/time'
+import { localTime, retainOperationalInstant } from '../domain/time'
 import type { XieDatabase } from './database'
 import { buildOperationRequest } from '../domain/build-operation'
 import type { Workspace } from './vault'
@@ -55,7 +55,9 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     }
     const now = new Date().toISOString()
     const log: Log = {
-      id, organizationId, aqueductId, plantId, recordedAt: data.recordedAt, responsibleName: data.responsibleName,
+      id, organizationId, aqueductId, plantId,
+      recordedAt: retainOperationalInstant(current?.recordedAt, data.date, data.time, data.recordedAt),
+      responsibleName: data.responsibleName,
       notes: data.notes, maintenanceDescription: data.maintenanceDescription, createdAt: current?.createdAt ?? now,
       updatedAt: now, version: (current?.version ?? 0) + 1, seeded: current?.seeded ?? options.seeded ?? false,
       ...(current?.originalRequiredParameterIds !== undefined && { originalRequiredParameterIds: current.originalRequiredParameterIds }),

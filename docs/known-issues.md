@@ -1,11 +1,11 @@
 # Incidencias y mejoras pendientes
 
-Observaciones de la [validación inicial del 5 de diciembre de 2026](validation/initial-hosted-demo-2026-12-05.md). Todas quedan abiertas. La prioridad de BUG-001 viene del reporte y las demás son propuestas de planificación.
+Observaciones de la validación inicial y seguimiento de las correcciones. [Validación inicial del 5 de diciembre de 2026](validation/initial-hosted-demo-2026-12-05.md)
 
 ## BUG-001 — Diferencia inesperada de fecha y hora
 
-- **Prioridad** Alta para investigación.
-- **Observación** La comparación del conflicto destacó Fecha y hora además de Caudal, aunque la intención era cambiar solo el caudal. La causa sigue sin confirmarse. La investigación debe contrastar normalización UTC, precisión de segundos y milisegundos, conversión local, serialización y reconstrucción del formulario de corrección.
+- **Estado** Corregido con regresión automatizada.
+- **Causa reproducida** El formulario muestra la fecha y hora de Bogotá al minuto. Para un registro a 23:30:47.123456Z, la reconstrucción producía 23:30:00.000Z incluso al cambiar solo el caudal. Guardar conserva el instante original si el minuto visible sigue igual. La comparación contempla la equivalencia entre UTC y desplazamientos y distingue diferencias menores que un milisegundo.
 - **Resultado esperado** La comparación distingue un cambio real de instante de una diferencia de representación.
 - **Aceptación** Reproducir el caso con datos ficticios, documentar la causa con evidencia y verificar mediante una regresión que un cambio aislado de caudal no marque fecha y hora y que un cambio real de instante sí aparezca.
 
@@ -22,12 +22,16 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 ## UX-001 — Encabezado móvil demasiado alto
 
+- **Seguimiento** TASK-006 agrupa la cuenta y mueve la navegación móvil a la parte inferior. Verificación automatizada de 320 a 1280 px.
+
 - **Prioridad propuesta** Media.
 - **Observación** Sesión, bloqueo, cierre de sesión y conectividad ocupan demasiado espacio vertical.
 - **Resultado esperado** El encabezado libera espacio para el contenido y mantiene las acciones localizables.
 - **Aceptación** Verificar en una pantalla estrecha que el encabezado no se desborda ni desplaza innecesariamente el comienzo del formulario y que los controles mantienen etiquetas y áreas táctiles accesibles.
 
 ## UX-002 — Controles de sincronización demasiado extensos
+
+- **Seguimiento** TASK-006 prioriza pendientes, conflictos, estado y acción de sincronizar. La capacidad conserva un resumen desplegable y las advertencias siguen visibles.
 
 - **Prioridad propuesta** Media.
 - **Observación** El texto de sincronización y capacidad de la bóveda ocupa demasiado espacio en móvil.
@@ -36,12 +40,16 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 ## UX-003 — Interfaz móvil de resolución de conflictos
 
+- **Seguimiento** TASK-006 presenta las diferencias y unidades primero, con registros completos y revisiones archivadas disponibles en desplegables.
+
 - **Prioridad propuesta** Media.
 - **Observación** Las diferencias entre versiones y las consecuencias de cada decisión se pueden presentar con mayor claridad en pantallas estrechas.
 - **Resultado esperado** El gestor identifica qué cambió y qué conservará cada estrategia.
 - **Aceptación** Verificar que ambas versiones, diferencias, tres decisiones, motivo y confirmación pueden revisarse sin desplazamiento horizontal y conservan un orden de lectura claro.
 
 ## UX-004 — Casilla de confirmación sobredimensionada en iOS
+
+- **Seguimiento** TASK-006 limita el tamaño de la casilla y conserva una etiqueta táctil. Queda pendiente confirmar Safari y la PWA instalada en iPhone.
 
 - **Prioridad propuesta** Baja.
 - **Observación** El tamaño y la alineación de la casilla desproporcionan el bloque de confirmación en Safari iOS.

@@ -57,13 +57,15 @@ export function SyncControls({ vault, userId, onRevoked, onSignIn }: {
       {!authorized ? 'Inicia sesión para sincronizar.' : !online ? 'Sin conexión. Los cambios permanecen en este dispositivo.'
         : status.status === 'syncing' ? 'Sincronizando…' : status.message ?? 'Sincronización disponible en primer plano.'}
     </p>
-    {summary && <p>{summary.pending} pendientes · {summary.blocked} requieren revisión
-      {summary.retries > 0 && ' · Hay operaciones que esperan reintento'}
-      {summary.last && ' · Última consulta confirmada: ' + formatTime(summary.last)}</p>}
-    <p>Capacidad de la bóveda: {Math.round(usage * 100)} % del límite local de 12 MiB.
-      La cuota de almacenamiento del navegador es independiente.</p>
+    {summary && <p><strong>{summary.pending} pendientes · {summary.blocked} requieren revisión</strong>
+      {summary.retries > 0 && ' · Hay operaciones que esperan reintento'}</p>}
     {usage >= 0.8 && <p role="status">La bóveda se acerca a su límite. Los datos guardados se conservan.</p>}
     {!authorized || status.status === 'session' ? <button onClick={onSignIn} disabled={!online}>Iniciar sesión para sincronizar</button> :
       <button disabled={!online || status.status === 'syncing'} onClick={() => coordinator.current?.trigger(true)}>Sincronizar ahora</button>}
+    <details>
+      <summary>Capacidad de la bóveda · {Math.round(usage * 100)} %</summary>
+      <p>Límite local de 12 MiB. La cuota de almacenamiento del navegador es independiente.</p>
+      {summary?.last && <p>Última consulta confirmada: {formatTime(summary.last)}</p>}
+    </details>
   </section>
 }
