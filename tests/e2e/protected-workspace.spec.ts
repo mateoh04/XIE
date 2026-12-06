@@ -124,7 +124,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
     await expect(editForm).toHaveCount(0)
   }
   await expect(page.getByRole('heading', { name: updatedTitle, exact: true })).toBeVisible()
-  await expect(page.getByText('6/12/2026', { exact: true })).toBeVisible()
+  const documentDate = page.locator('.values > div').filter({ has: page.getByText('Fecha del documento', { exact: true }) }).locator('dd')
+  await expect(documentDate).toHaveText('6/12/2026')
   await page.getByRole('button', { name: 'Guardar para consultar sin conexión' }).click()
   await expect(page.getByText('Copia disponible sin conexión.', { exact: true })).toBeVisible()
   async function obligations() {
