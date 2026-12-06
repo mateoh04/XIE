@@ -76,6 +76,7 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   expect(storage).toEqual({ encrypted: true, plaintextDatabase: false })
 
   const documentTitle = 'Documento ficticio ' + crypto.randomUUID().slice(0, 8)
+  const updatedTitle = documentTitle + ' actualizado'
   const documentContents = Buffer.from('%PDF-1.4\nArchivo ficticio de pruebas')
   test.info().annotations.push({ type: 'sync-checkpoint', description: 'cargar documento y reintentar tras perder la respuesta' })
   async function documents() {
@@ -85,7 +86,12 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   }
   await documents()
   await page.getByRole('button', { name: 'Añadir documento', exact: true }).click()
+  const documentForm = page.getByRole('form', { name: 'Añadir documento', exact: true })
+  await expect(documentForm.getByRole('heading', { name: 'Añadir documento' })).toBeFocused()
   await page.getByLabel('Título', { exact: true }).fill(documentTitle)
+  await documentForm.getByRole('combobox', { name: 'Acueducto', exact: true }).selectOption(process.env.XIE_TEST_AQUEDUCT_A!)
+  await documentForm.getByRole('combobox', { name: 'Planta', exact: true }).selectOption(process.env.XIE_TEST_PLANT_A!)
+  await documentForm.getByLabel('Fecha del documento', { exact: true }).fill('2026-12-06')
   await page.getByLabel('Archivo · máximo 2 MiB').setInputFiles({
     name: 'documento-ficticio.pdf', mimeType: 'application/pdf', buffer: documentContents,
   })
@@ -101,6 +107,21 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await page.getByRole('button', { name: 'Reintentar carga' }).click()
   await expect(page.getByRole('link', { name: new RegExp(documentTitle) })).toHaveCount(1)
   await page.getByRole('link', { name: new RegExp(documentTitle) }).click()
+  const editDocument = page.getByRole('button', { name: 'Editar metadatos', exact: true })
+  const editForm = page.getByRole('form', { name: 'Editar metadatos', exact: true })
+  for (const operation of ['title', 'archive', 'restore']) {
+    await editDocument.click()
+    await expect(editForm.getByRole('heading', { name: 'Editar metadatos' })).toBeFocused()
+    await expect(editForm.getByRole('combobox', { name: 'Acueducto', exact: true })).toHaveValue(process.env.XIE_TEST_AQUEDUCT_A!)
+    await expect(editForm.getByRole('combobox', { name: 'Planta', exact: true })).toHaveValue(process.env.XIE_TEST_PLANT_A!)
+    await expect(editForm.getByLabel('Fecha del documento', { exact: true })).toHaveValue('2026-12-06')
+    if (operation === 'title') await editForm.getByRole('textbox', { name: 'Título' }).fill(updatedTitle)
+    else await editForm.getByRole('checkbox', { name: 'Archivado' }).setChecked(operation === 'archive')
+    await editForm.getByRole('button', { name: 'Guardar documento' }).click()
+    await expect(editForm).toHaveCount(0)
+  }
+  await expect(page.getByRole('heading', { name: updatedTitle, exact: true })).toBeVisible()
+  await expect(page.getByText('6/12/2026', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar para consultar sin conexión' }).click()
   await expect(page.getByText('Copia disponible sin conexión.', { exact: true })).toBeVisible()
 

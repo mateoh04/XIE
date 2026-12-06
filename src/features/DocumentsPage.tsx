@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { FilePlus, FileText } from 'lucide-react'
+import { Building2, ClipboardList, Droplets, FilePlus, FileText, Leaf, ShieldCheck } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { useStatus } from '../app/Status'
@@ -18,6 +18,12 @@ const demo = [
 ] as const
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-CO')
 const titleOf = (item: { category: keyof typeof documentCategories }) => documentCategories[item.category]
+const categoryIcons = {
+  control: ShieldCheck, ambiental: Leaf, calidad: Droplets, distrital: Building2, interna: ClipboardList, informes: FileText,
+}
+const documentDateDisplay = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'UTC' })
+const displayDocumentDate = (value: string | null) => value
+  ? documentDateDisplay.format(new Date(value + 'T00:00:00Z')) : 'Sin fecha'
 
 function demoFile(item: typeof demo[number]) {
   const canvas = document.createElement('canvas')
@@ -206,8 +212,8 @@ export function DocumentsPage() {
           <div><dt>Actualización</dt><dd>{formatTime(remoteDocument.updatedAt)}</dd></div>
           {remoteDocument.aqueductId && <div><dt>Acueducto</dt><dd>{local?.aqueducts.find(item => item.id === remoteDocument.aqueductId)?.name ?? 'Vínculo histórico'}</dd></div>}
           {remoteDocument.plantId && <div><dt>Planta</dt><dd>{local?.plants.find(item => item.id === remoteDocument.plantId)?.name ?? 'Vínculo histórico'}</dd></div>}
-          <div><dt>Fecha del documento</dt><dd>{remoteDocument.documentDate ?? 'Sin fecha'}</dd></div>
-          <div><dt>Vencimiento</dt><dd>{remoteDocument.expiresOn ?? 'Sin fecha'}</dd></div>
+          <div><dt>Fecha del documento</dt><dd>{displayDocumentDate(remoteDocument.documentDate)}</dd></div>
+          <div><dt>Vencimiento</dt><dd>{displayDocumentDate(remoteDocument.expiresOn)}</dd></div>
           <div><dt>Tamaño</dt><dd>{Math.ceil(remoteDocument.size / 1024)} KiB</dd></div>
         </dl>}
         <p>{hasCopy(document) ? 'Disponible sin conexión' : 'Archivo disponible en línea'}</p>
@@ -231,10 +237,14 @@ export function DocumentsPage() {
         </div>
       </section>}
     </> : <>
-      <section className="card"><h2>Categorías</h2><ul className="parameter-list">
-        {Object.entries(documentCategories).map(([key, title]) => <li key={key}>
-          <button className="button-secondary" onClick={() => setCategory(key)}>{title} · {entries.filter(item => item.category === key).length}</button>
-        </li>)}
+      <section className="card"><h2>Categorías</h2><ul className="document-categories">
+        {(Object.keys(documentCategories) as (keyof typeof documentCategories)[]).map(key => {
+          const Icon = categoryIcons[key]
+          return <li key={key}><button className="button-secondary" aria-pressed={category === key} onClick={() => setCategory(key)}>
+            <Icon size={17} aria-hidden="true" /><span>{documentCategories[key]}</span>
+            <strong>{entries.filter(item => item.category === key).length}</strong>
+          </button></li>
+        })}
       </ul></section>
       <section className="card"><h2>{search || category || availability || status !== 'active' ? 'Resultados' : 'Documentos recientes'}</h2>
         <div className="fields">
@@ -249,10 +259,10 @@ export function DocumentsPage() {
             <option value="">Todas</option><option value="offline">Sin conexión</option><option value="remote">En línea</option>
           </select></label>
         </div>
-        {visible.length ? <ul className="record-list">{visible.map(item => <li key={item.id}>
+        {visible.length ? <ul className="record-list document-list">{visible.map(item => <li key={item.id}>
           <Link to={path('/documentos/' + item.id)}><FileText aria-hidden="true" size={19} />
             <div><strong>{item.title}</strong><span>{item.name} · {titleOf(item)}</span></div>
-            <span>{hasCopy(item) ? 'Sin conexión' : 'En línea'}</span></Link>
+            <span className="document-availability">{hasCopy(item) ? 'Sin conexión' : 'En línea'}</span></Link>
         </li>)}</ul> : <p>No hay documentos para estos filtros.</p>}
       </section>
     </>}
@@ -262,18 +272,39 @@ export function DocumentsPage() {
   </>
 }
 
-function DocumentForm({ item, busy, submit, cancel }: { item?: DocumentEntry; busy: boolean
+export function DocumentForm({ item, busy, submit, cancel }: { item?: DocumentEntry; busy: boolean
   submit: (fields: DocumentFields, file?: File) => void; cancel: () => void }) {
   const { database: db } = useWorkspace()
-  const [aqueduct, setAqueduct] = useState(item?.aqueductId ?? '')
+  const [association, setAssociation] = useState({ aqueductId: item?.aqueductId ?? '', plantId: item?.plantId ?? '' })
   const [error, setError] = useState('')
-  const catalog = useLiveQuery(async () => ({ aqueducts: await db.aqueducts.toArray(), plants: await db.plants.toArray() }), [db])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView?.({ block: 'start' })
+  }, [])
+  const catalog = useLiveQuery(() => db.transaction('r', db.aqueducts, db.plants, async () => ({
+    aqueducts: await db.aqueducts.toArray(), plants: await db.plants.toArray(),
+  })), [db])
+  const plants = catalog?.plants.filter(entry => entry.aqueductId === association.aqueductId)
+  const missingAqueduct = association.aqueductId && !catalog?.aqueducts.some(entry => entry.id === association.aqueductId)
+  const missingPlant = association.plantId && !plants?.some(entry => entry.id === association.plantId)
+
+  function changeAqueduct(aqueductId: string) {
+    if (!catalog) return
+    setAssociation(previous => previous.aqueductId === aqueductId ? previous : ({
+      aqueductId,
+      plantId: catalog.plants.some(entry => entry.id === previous.plantId && entry.aqueductId === aqueductId)
+        ? previous.plantId : '',
+    }))
+  }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || !catalog) return
     const data = new FormData(event.currentTarget)
     const optional = (name: string) => String(data.get(name) ?? '') || null
     const result = documentFields.safeParse({ title: data.get('title'), category: data.get('category'), description: data.get('description'),
-      aqueductId: optional('aqueduct'), plantId: optional('plant'), documentDate: optional('date'), expiresOn: optional('expires'),
+      aqueductId: association.aqueductId || null, plantId: association.plantId || null,
+      documentDate: optional('date'), expiresOn: optional('expires'),
       archived: data.has('archived'),
     })
     if (!result.success) { setError('Revisa los metadatos del documento.'); return }
@@ -281,21 +312,32 @@ function DocumentForm({ item, busy, submit, cancel }: { item?: DocumentEntry; bu
     setError('')
     submit(result.data, file instanceof File ? file : undefined)
   }
-  return <form onSubmit={save}><fieldset className="card" disabled={busy}>
-    <legend>{item ? 'Editar metadatos' : 'Añadir documento'}</legend>
+  return <form className="card document-form" aria-labelledby="document-form-heading" onSubmit={save}>
+    <h2 ref={heading} id="document-form-heading" tabIndex={-1}>{item ? 'Editar metadatos' : 'Añadir documento'}</h2>
+    {!catalog && <p role="status">Cargando acueductos y plantas…</p>}
+    {catalog && (missingAqueduct || missingPlant) && <p role="status">
+      El catálogo local no incluye todos los vínculos guardados. Se conservan al editar, a menos que cambies la asociación.
+    </p>}
+    <fieldset disabled={busy} aria-label="Metadatos del documento">
     <div className="fields">
       <label>Título<input name="title" required maxLength={200} defaultValue={item?.title} /></label>
       <label>Categoría<select name="category" defaultValue={item?.category ?? 'interna'}>
         {Object.entries(documentCategories).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
       </select></label>
       <label>Descripción<textarea name="description" maxLength={2000} defaultValue={item?.description} /></label>
-      <label>Acueducto<select name="aqueduct" value={aqueduct} onChange={event => setAqueduct(event.target.value)}>
+      <label>Acueducto<select name="aqueduct" value={association.aqueductId} disabled={!catalog} onChange={event => changeAqueduct(event.target.value)}>
         <option value="">Sin acueducto</option>
+        {missingAqueduct && <option value={association.aqueductId}>{catalog ? 'Acueducto histórico' : 'Acueducto guardado'}</option>}
         {catalog?.aqueducts.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
       </select></label>
-      <label>Planta<select key={aqueduct} name="plant" defaultValue={aqueduct === item?.aqueductId ? item?.plantId ?? '' : ''}>
-        <option value="">Sin planta</option>{catalog?.plants.filter(entry => entry.aqueductId === aqueduct)
-          .map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+      <label>Planta<select name="plant" value={association.plantId} disabled={!catalog || !association.aqueductId}
+        onChange={event => {
+          const plantId = event.target.value
+          setAssociation(previous => ({ ...previous, plantId }))
+        }}>
+        <option value="">Sin planta</option>
+        {missingPlant && <option value={association.plantId}>{catalog ? 'Planta histórica' : 'Planta guardada'}</option>}
+        {plants?.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
       </select></label>
       <label>Fecha del documento<input type="date" name="date" defaultValue={item?.documentDate ?? ''} /></label>
       <label>Fecha de vencimiento<input type="date" name="expires" defaultValue={item?.expiresOn ?? ''} /></label>
@@ -303,6 +345,6 @@ function DocumentForm({ item, busy, submit, cancel }: { item?: DocumentEntry; bu
         : <label>Archivo · máximo 2 MiB<input name="file" type="file" required accept=".pdf,.xlsx,.docx,.jpg,.jpeg,.png" /></label>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <div className="actions"><button>Guardar documento</button><button type="button" className="button-secondary" onClick={cancel}>Cancelar</button></div>
+    <div className="actions"><button disabled={!catalog}>Guardar documento</button><button type="button" className="button-secondary" onClick={cancel}>Cancelar</button></div>
   </fieldset></form>
 }

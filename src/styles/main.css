@@ -126,6 +126,17 @@
   .record-list a span { display:block; color:var(--muted); font-size:.88rem }
   .record-list a > * { min-width:0; overflow-wrap:anywhere }
   .record-list svg, .connection svg { flex:none }
+  .document-list a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; justify-content:normal; gap:.6rem }
+  .document-list .document-availability { white-space:nowrap; padding:.15rem .3rem; color:var(--forest); font-size:.76rem }
+  .document-categories { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7.5rem,100%),1fr)); gap:.5rem; list-style:none; padding:0; margin:0 }
+  .document-categories button { width:100%; height:100%; display:grid; grid-template-columns:auto minmax(0,1fr) auto; text-align:start; font-size:.82rem; gap:.35rem; padding:.45rem }
+  .document-categories button[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--forest) }
+  @media (max-width:519px) {
+    .document-categories { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .document-categories button { grid-template-columns:minmax(0,1fr) auto }
+    .document-categories button svg { grid-column:1/-1 }
+  }
+  .document-form { scroll-margin-top:.75rem }
   .empty { padding:.65rem 0; color:var(--muted) }
   legend { padding:0 .4rem; font-weight:750; color:var(--forest) }
   .reading { display:grid; align-content:start; gap:.65rem }
