@@ -51,7 +51,7 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 ## Entornos de demostración
 
-La demostración alojada de XIE está disponible con datos ficticios. El informe de TASK-006 documenta la validación física inicial satisfactoria de la nueva interfaz en escritorio e iPhone, comunicada el 6 de diciembre de 2026, y las verificaciones pendientes. [Demostración](https://xie-demo-nine.vercel.app) · [Validación de TASK-006](docs/validation/hosted-ux-validation-2026-12-06.md) · [Validación inicial](docs/validation/initial-hosted-demo-2026-12-05.md) · [Incidencias](docs/known-issues.md) · [Hoja de ruta](docs/roadmap.md)
+La demostración alojada de XIE está disponible con datos ficticios. El responsable comunicó el 6 de diciembre de 2026 la validación física inicial satisfactoria de la interfaz y la gestión documental en escritorio e iPhone. Los informes detallan el alcance y las comprobaciones pendientes. [Demostración](https://xie-demo-nine.vercel.app) · [Validación de TASK-006](docs/validation/hosted-ux-validation-2026-12-06.md) · [Validación de TASK-007 y TASK-007.1](docs/validation/hosted-document-management-2026-12-06.md) · [Validación inicial](docs/validation/initial-hosted-demo-2026-12-05.md) · [Incidencias](docs/known-issues.md) · [Hoja de ruta](docs/roadmap.md)
 
 **Modo demostración** usa el catálogo ficticio incluido y guarda sus registros en IndexedDB. Funciona sin configurar Supabase. Sus datos y pendientes son locales.
 

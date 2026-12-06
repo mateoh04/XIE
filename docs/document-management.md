@@ -2,6 +2,8 @@
 
 **Documentos** reúne un catálogo por organización. Desde Inicio se accede a la sección, y en móvil también desde **Más**. Usa el título, el nombre del archivo o la descripción para buscar. Puedes filtrar por categoría, estado y disponibilidad sin conexión. Las seis categorías son una clasificación interna de XIE. Las fechas de vencimiento las introduce el gestor y quedan disponibles para un futuro calendario.
 
+TASK-007 y TASK-007.1 están desplegadas. El responsable comunicó una validación inicial satisfactoria de la carga, consulta offline, archivado, restauración y conservación de la asociación. [Validación documental alojada](validation/hosted-document-management-2026-12-06.md)
+
 ## Cargas, permisos y límites
 
 - Formatos admitidos: PDF, XLSX, DOCX, JPEG y PNG. Límite de 2 MiB por archivo, 30 MiB por organización y 100 documentos por organización, incluidos los archivados.

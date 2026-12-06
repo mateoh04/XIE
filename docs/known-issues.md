@@ -23,10 +23,11 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 ## BUG-003 — Pérdida de la planta al editar un documento
 
 - **Prioridad** Alta.
+- **Estado** Corregido con regresiones automatizadas y validación física inicial satisfactoria del flujo probado.
 - **Evidencia comunicada** En la auditoría de producción del 6 de diciembre de 2026, hora de Bogotá, el documento `7cee69a1-a140-49f5-ad38-6a2d363e633c` quedó activo con acueducto y planta de El Frailejón en v1 a las 12:55:30. La edición del título en v2 a las 13:04:56 cambió la planta involuntariamente a `null`. El archivado de v3 a las 13:05:23 conservó esa planta nula. Las tres revisiones mantuvieron el UUID, el acueducto y la huella SHA-256 `fbf10c412b5e4c2b50b1a78e456c3065f52dec0ac94230aa7bff2eed45b8f2cb`.
 - **Causa reproducida en el frontend** El selector de planta se montaba con `defaultValue` antes de que `useLiveQuery` entregara las opciones. Aunque el catálogo llegara antes del envío, el selector quedaba en «Sin planta». La prueba envió `plantId: null` al cambiar solo el título.
 - **Corrección** El formulario controla ambos identificadores, conserva los vínculos históricos de forma explícita y espera una lectura completa del catálogo antes de guardar. Cambiar el acueducto invalida una planta incompatible. Quitar la asociación requiere una selección expresa.
-- **Seguimiento** Queda pendiente validar físicamente el flujo corregido en producción. El responsable puede restaurar manualmente la asociación desde la interfaz una vez desplegada. Las filas afectadas y sus revisiones históricas se conservan.
+- **Seguimiento** El responsable restauró manualmente la asociación en v4. En v5 se editaron el título y el estado archivado en una sola operación y se conservó la planta. La restauración v6 mantuvo el vínculo y dejó el documento activo. La auditoría conserva v1 a v6. [Validación documental alojada](validation/hosted-document-management-2026-12-06.md#bug-003-y-auditoría-del-documento)
 
 ## UX-001 — Encabezado móvil demasiado alto
 
