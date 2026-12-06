@@ -77,6 +77,7 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
 
   const documentTitle = 'Documento ficticio ' + crypto.randomUUID().slice(0, 8)
   const documentContents = Buffer.from('%PDF-1.4\nArchivo ficticio de pruebas')
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'cargar documento y reintentar tras perder la respuesta' })
   async function documents() {
     const more = page.getByRole('link', { name: 'Más', exact: true })
     if (await more.isVisible()) await more.click()
@@ -115,6 +116,7 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByRole('alert')).toContainText('frase de acceso es incorrecta')
   await openVault(page, passphrase)
   await expect(page.getByText('Acceso local sin conexión', { exact: true })).toBeVisible()
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'consultar y liberar la copia después de reabrir sin red' })
   await documents()
   await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill(documentTitle)
   await page.getByRole('link', { name: new RegExp(documentTitle) }).click()
@@ -125,6 +127,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await page.getByRole('button', { name: 'Liberar copia local' }).click()
   await expect(page.getByText('Archivo disponible en línea', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Descargar archivo' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click()
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'regresión de bitácora e informes tras la copia documental' })
   await save(page, 'Operador ficticio sin red', '1,25')
   // A full navigation (including browser history) starts locked.
   await page.getByRole('link', { name: 'Historial', exact: true }).click()

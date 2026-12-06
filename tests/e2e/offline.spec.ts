@@ -58,14 +58,14 @@ test('consulta y filtra documentos ficticios sin conexión', async ({ page, cont
   await page.reload()
   await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill('ejemplo-filtros')
   await expect(page.getByRole('link', { name: /limpieza de filtros/ })).toHaveCount(1)
-  await page.getByLabel('Categoría', { exact: true }).selectOption('informes')
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('informes')
   await expect(page.getByText('No hay documentos para estos filtros.')).toBeVisible()
-  await page.getByLabel('Categoría', { exact: true }).selectOption('interna')
-  await page.getByLabel('Disponibilidad', { exact: true }).selectOption('offline')
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('interna')
+  await page.getByRole('combobox', { name: 'Disponibilidad', exact: true }).selectOption('offline')
   await page.getByRole('link', { name: /limpieza de filtros/ }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Descargar archivo', exact: true }).click()
-  expect((await download).suggestedFilename()).toBe('ejemplo-filtros.pdf')
+  expect((await download).suggestedFilename()).toBe('ejemplo-filtros.png')
 })
 
 test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {

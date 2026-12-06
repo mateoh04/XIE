@@ -13,11 +13,32 @@ import { ActiveVault } from '../infrastructure/vault'
 import { formatTime } from '../domain/time'
 
 const demo = [
-  { id: 'filtros', title: 'Ejemplo de limpieza de filtros', name: 'ejemplo-filtros.pdf', category: 'interna', description: 'Ficha ficticia de mantenimiento.' },
-  { id: 'informe', title: 'Ejemplo de informe de operación', name: 'ejemplo-informe.pdf', category: 'informes', description: 'Resumen ilustrativo de operación.' },
+  { id: 'filtros', title: 'Ejemplo de limpieza de filtros', name: 'ejemplo-filtros.png', category: 'interna', description: 'Ficha ficticia de mantenimiento.' },
+  { id: 'informe', title: 'Ejemplo de informe de operación', name: 'ejemplo-informe.png', category: 'informes', description: 'Resumen ilustrativo de operación.' },
 ] as const
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-CO')
 const titleOf = (item: { category: keyof typeof documentCategories }) => documentCategories[item.category]
+
+function demoFile(item: typeof demo[number]) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 220
+  const drawing = canvas.getContext('2d')
+  if (!drawing) throw new Error('No se pudo crear el ejemplo de demostración.')
+  drawing.fillStyle = '#F6F4ED'
+  drawing.fillRect(0, 0, canvas.width, canvas.height)
+  drawing.fillStyle = '#163F35'
+  drawing.font = 'bold 22px sans-serif'
+  drawing.fillText('XIE · DEMOSTRACIÓN', 24, 50)
+  drawing.font = '26px sans-serif'
+  drawing.fillText(item.title, 24, 110)
+  drawing.font = '18px sans-serif'
+  drawing.fillText(item.description, 24, 156)
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+    if (blob) resolve(blob)
+    else reject(new Error('No se pudo crear el ejemplo de demostración.'))
+  }, 'image/png'))
+}
 
 export function DocumentsPage() {
   const workspace = useWorkspace()
@@ -194,12 +215,10 @@ export function DocumentsPage() {
         <div className="actions">
           <button disabled={busy || (!hasCopy(document) && !canWrite)} onClick={() => void run(async signal => {
             if (remoteDocument) await download(remoteDocument, signal, false)
-            else {
-              const { jsPDF } = await import('jspdf')
+            else if (!('sha256' in document)) {
+              const file = await demoFile(document)
               signal.throwIfAborted()
-              const pdf = new jsPDF()
-              pdf.text(['XIE · Demostración', document.title, document.description], 15, 20)
-              deliver(pdf.output('blob'), document.name)
+              deliver(file, document.name)
             }
           })}>Descargar archivo</button>
           {remoteDocument && (hasCopy(document)
