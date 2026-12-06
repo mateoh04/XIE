@@ -283,4 +283,124 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   assert.deepEqual(await fetchPage(userA, '2', 2), committedPage)
   console.log('Diario: pasaron concurrencia, aislamiento y paginación real.')
   console.log('RPC: todas las comprobaciones con sesiones ordinarias pasaron.')
+
+  console.log('Configuración PTAP: permisos, auditoría y concurrencia')
+  const [, , c, d] = accounts
+  const [manager, peer] = await Promise.all([signIn(c), signIn(d)])
+  const config = (expectedVersion, changes) => ({
+    protocolVersion: 1, requestId: id(), organizationId: c.org, plantId: c.plant,
+    expectedVersion, changes, reason: 'Ajuste ficticio de configuración',
+  })
+  const parameter = {
+    action: 'update', id: c.parameter, code: 'flow', label: 'Caudal', unit: 'L/s',
+    displayOrder: 0, required: true, active: true, productName: null,
+  }
+  const newParameter = { ...parameter, action: 'create', id: id(), code: 'ph', label: 'pH', unit: '', displayOrder: 3 }
+  const change = async (connection, request) => {
+    const result = await connection.rpc('apply_plant_parameter_config', { request })
+    assert.ok(!result.error, 'Error de RPC de catálogo: ' + (result.error?.code ?? ''))
+    return result.data
+  }
+  const read = async (connection, rpc = 'read_plant_parameter_config') => {
+    const result = await connection.rpc(rpc, { organization: c.org, plant: c.plant })
+    assert.ok(!result.error, 'No se pudo consultar configuración autorizada.')
+    return result.data
+  }
+  const grant = (account, allowed, active = true) => query(`with changed as (
+    update public.organization_members set can_manage_parameters=${allowed}, active=${active}
+    where organization_id='${c.org}' and user_id='${account.user}' returning 1) select to_jsonb(count(*)) from changed`)
+  const originalCatalog = await read(manager)
+  assert.equal(originalCatalog.version, 1)
+  assert.equal(originalCatalog.canManage, false)
+  assert.deepEqual(await read(userB), { status: 'forbidden' })
+  const order = config(1, [{ ...parameter, displayOrder: 7 }])
+  assert.deepEqual(await change(manager, order), { status: 'forbidden' })
+  assert.ok([401, 403].includes((await client().rpc('apply_plant_parameter_config', { request: order })).status))
+  assert.equal((await manager.from('organization_members').update({ can_manage_parameters: true }).eq('user_id', c.user)).status, 403)
+  assert.equal((await manager.from('plant_parameters').update({ label: 'No autorizado' }).eq('id', c.parameter)).status, 403)
+  assert.equal((await manager.from('plant_parameters').delete().eq('id', c.parameter)).status, 403)
+  assert.equal((await manager.from('plant_parameters').insert({ id: id() })).status, 403)
+  grant(c, true)
+  grant(d, true)
+  assert.deepEqual(await change(userB, order), { status: 'forbidden' })
+  assert.deepEqual(await change(manager, { ...order, plantId: b.plant }), { status: 'forbidden' })
+  assert.deepEqual(await change(manager, config(1, [{ ...parameter, code: 'otro' }])), { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual(await change(manager, config(1, [{ ...parameter, action: 'delete' }])), { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual(await change(manager, config(1, [{ ...newParameter, code: 'flow' }])), { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual(await change(manager, config(1, [newParameter, { ...parameter, id: c.otherParameter }])),
+    { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual((await read(manager)).parameters, originalCatalog.parameters)
+
+  const historic = creation(c)
+  await verify(manager, historic, 'applied')
+  const beforeCatalogChange = facts(c)
+  const ordered = await change(manager, order)
+  assert.deepEqual(ordered, { status: 'applied', requestId: order.requestId, version: 2, changed: true })
+  assert.deepEqual(await change(manager, order), { ...ordered, status: 'already_applied' })
+  assert.deepEqual(await change(peer, order), { status: 'forbidden' })
+  assert.deepEqual(await change(manager, { ...order, reason: 'Otro motivo' }),
+    { status: 'validation_error', code: 'request_id_reused' })
+  const unchanged = config(2, order.changes)
+  assert.deepEqual(await change(manager, unchanged), { status: 'applied', requestId: unchanged.requestId, version: 2, changed: false })
+  assert.equal((await read(manager)).parameters.find(item => item.id === c.parameter).version, 1)
+
+  const unitChange = config(2, [{ ...parameter, displayOrder: 7, unit: 'm³/h', label: 'Caudal revisado' }])
+  assert.equal((await change(manager, unitChange)).version, 3)
+  assert.deepEqual(facts(c), beforeCatalogChange, 'Modificar el catálogo debe conservar exactamente las operaciones anteriores.')
+  await verify(manager, creation(c), 'configuration_conflict', 'unverified_parameter_version')
+  assert.deepEqual(facts(c), beforeCatalogChange)
+  await verify(manager, correction(historic, 1), 'applied')
+  const historical = facts(c)
+  assert.equal(historical.measurements.find(item => item.id === historic.measurements[0].id).unit, 'L/s')
+  assert.equal(historical.measurements.find(item => item.id === historic.measurements[0].id).parameter_version, 1)
+
+  const currentParameter = { ...unitChange.changes[0], required: false, active: false }
+  assert.equal((await change(manager, config(3, [currentParameter]))).version, 4)
+  await verify(manager, creation(c, [flow(c.parameter, { unit: 'm³/h', parameterVersion: 2, parameterLabel: 'Caudal revisado' })]),
+    'configuration_conflict', 'unverified_parameter_version')
+  assert.equal((await change(manager, config(4, [newParameter]))).version, 5)
+  await verify(manager, creation(c, []), 'validation_error', 'required_measurement_missing')
+  await verify(manager, correction(historic, 2), 'validation_error', 'required_measurement_missing')
+  assert.deepEqual(facts(c), historical)
+
+  const racing = [config(5, [{ ...newParameter, action: 'update', displayOrder: 8 }]),
+    config(5, [{ ...newParameter, action: 'update', displayOrder: 9 }])]
+  const lock = beginLock(dbEnvironment, `do $lock$ begin perform 1 from public.plants where id='${c.plant}' for update; end $lock$;`)
+  let together
+  try {
+    const blocker = await lock.ready
+    const work = creation(c, [flow(newParameter.id, { parameterCode: 'ph', parameterLabel: 'pH', unit: '' })])
+    together = Promise.all([change(manager, racing[0]), change(peer, racing[1]), apply(manager, work)])
+    void together.catch(() => {})
+    let waiting = false
+    for (let attempt = 0; attempt < 60 && !waiting; attempt++) {
+      waiting = query(`with recursive waits(pid) as (
+        select ${blocker}::integer union
+        select a.pid from pg_stat_activity a join waits w on w.pid = any(pg_blocking_pids(a.pid))
+      ) select to_jsonb(count(*) >= 4) from waits`)
+      if (!waiting) await delay(70)
+    }
+    assert.ok(waiting, 'El catálogo y la operación deben esperar el mismo bloqueo de planta.')
+    assert.equal((await read(manager)).version, 5)
+  } finally { await lock.finish(true) }
+  const result = await together
+  assert.deepEqual(result.slice(0, 2).map(item => item.status).sort(), ['applied', 'conflict'])
+  assert.equal(result[2].status, 'applied')
+  const history = await read(manager, 'read_plant_parameter_revisions')
+  assert.deepEqual(history.revisions.map(item => item.version), [2, 3, 4, 5, 6])
+  assert.equal(history.revisions[0].actorId, c.user)
+  assert.equal(history.revisions[0].reason, order.reason)
+  assert.deepEqual(history.revisions[0].before, originalCatalog.parameters)
+  assert.deepEqual(history.revisions.at(-1).after, (await read(manager)).parameters)
+  assert.equal(history.revisions.some(item => item.requestId === unchanged.requestId), false)
+  assert.equal(query(`select to_jsonb(not has_table_privilege('xie_parameter_writer',
+    'xie_sync.parameter_config_requests', 'UPDATE,DELETE'))`), true)
+  grant(c, false)
+  assert.deepEqual(await change(manager, order), { status: 'forbidden' })
+  grant(c, true, false)
+  assert.deepEqual(await change(manager, order), { status: 'forbidden' })
+  assert.deepEqual(await read(manager, 'read_plant_parameter_revisions'), { status: 'forbidden' })
+  grant(c, false)
+  grant(d, false)
+  console.log('Configuración PTAP: pasaron versionado, concurrencia con operación, reintentos y rechazos sin escrituras parciales.')
 }
