@@ -82,6 +82,36 @@ test('aplica y lee el contrato de configuración versionada con una sesión ordi
     expect(policies.rows).toEqual(expect.arrayContaining([
       { id: entityId, original_required_parameter_ids: [] }, { id: next, original_required_parameter_ids: [parameter] },
     ]))
+    const docs = async (action: string, body: object = {}, tenant = organizationId) =>
+      (await pg.query<{ data: unknown }>('select public.manage_organization_document($1,$2,$3) as data',
+        [tenant, action, JSON.stringify(body)])).rows[0].data
+    const file = Buffer.from('%PDF-1.4\nArchivo ilustrativo')
+    const docId = crypto.randomUUID()
+    const fields = { title: 'Ficha ficticia', description: 'Demo', category: 'interna', aqueductId: aqueduct, plantId,
+      documentDate: null, expiresOn: '2027-01-01', archived: false }
+    const creation = { id: docId, fields, name: 'ficha.pdf', mime: 'application/pdf', content: file.toString('base64') }
+    await pg.exec('reset role; update public.organization_members set can_manage_parameters = false; set role authenticated;')
+    const created = await docs('create', creation)
+    expect(created).toMatchObject({ status: 'saved', document: { id: docId, version: 1, size: file.length, createdBy: actor } })
+    expect(await docs('create', creation)).toEqual(created)
+    expect(await docs('create', { ...creation, fields: { ...fields, title: 'Otro título' } })).toEqual({ status: 'id_reused' })
+    expect(await docs('list')).toMatchObject({ status: 'listed', documents: [{ id: docId }] })
+    expect(JSON.stringify(await docs('list'))).not.toContain(creation.content)
+    expect(await docs('download', { id: docId })).toEqual({ status: 'downloaded', id: docId, content: creation.content })
+    expect(await docs('download', { id: docId }, crypto.randomUUID())).toEqual({ status: 'forbidden' })
+    expect(await docs('create', { ...creation, id: crypto.randomUUID(), fields: { ...fields, aqueductId: crypto.randomUUID() } }))
+      .toEqual({ status: 'invalid' })
+    expect(await docs('create', { ...creation, id: crypto.randomUUID(), content: 'eGll' })).toEqual({ status: 'invalid' })
+    expect(await docs('create', { ...creation, id: crypto.randomUUID(), content: 'A'.repeat(2796208) })).toEqual({ status: 'invalid' })
+    expect(await docs('update', { id: docId, fields: { ...fields, archived: true }, expectedVersion: 1 }))
+      .toMatchObject({ status: 'saved', document: { archived: true, version: 2 } })
+    expect(await docs('update', { id: docId, fields, expectedVersion: 1 })).toEqual({ status: 'conflict' })
+    expect(await docs('update', { id: docId, fields, expectedVersion: 2 })).toMatchObject({ status: 'saved', document: { archived: false, version: 3 } })
+    await expect(pg.query('select * from xie_docs.contents')).rejects.toThrow(/permission denied/)
+    await pg.exec('reset role; update public.organization_members set active = false; set role authenticated;')
+    expect(await docs('list')).toEqual({ status: 'forbidden' })
+    await pg.exec('reset role; set role anon;')
+    await expect(docs('list')).rejects.toThrow(/permission denied/)
   } finally { await pg.close() }
 }, 30_000)
 
