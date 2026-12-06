@@ -1,10 +1,10 @@
 # Incidencias y mejoras pendientes
 
-Observaciones de la validación inicial y seguimiento de las correcciones. [Validación inicial del 5 de diciembre de 2026](validation/initial-hosted-demo-2026-12-05.md)
+Observaciones de las validaciones iniciales y seguimiento de las correcciones. [Validación del 5 de diciembre](validation/initial-hosted-demo-2026-12-05.md) · [Validación física de TASK-006](validation/hosted-ux-validation-2026-12-06.md)
 
 ## BUG-001 — Diferencia inesperada de fecha y hora
 
-- **Estado** Corregido con regresión automatizada.
+- **Estado** Corregido con regresión automatizada. La validación física comunicada de TASK-006 no incluyó una reproducción adicional.
 - **Causa reproducida** El formulario muestra la fecha y hora de Bogotá al minuto. Para un registro a 23:30:47.123456Z, la reconstrucción producía 23:30:00.000Z incluso al cambiar solo el caudal. Guardar conserva el instante original si el minuto visible sigue igual. La comparación contempla la equivalencia entre UTC y desplazamientos y distingue diferencias menores que un milisegundo.
 - **Resultado esperado** La comparación distingue un cambio real de instante de una diferencia de representación.
 - **Aceptación** Reproducir el caso con datos ficticios, documentar la causa con evidencia y verificar mediante una regresión que un cambio aislado de caudal no marque fecha y hora y que un cambio real de instante sí aparezca.
@@ -13,7 +13,7 @@ Observaciones de la validación inicial y seguimiento de las correcciones. [Vali
 
 - **Prioridad** Alta para investigación.
 - **Observación** La PWA instalada en iPhone mostró Acceso de organizaciones al regresar del visor PDF, con y sin red. El responsable recuperó la bóveda con su frase local. Los registros se conservaron.
-- **Seguimiento** Mitigado en el escenario físico offline de TASK-004.1 informado por el responsable, quien dejó de iniciar sesión repetidamente al volver de los documentos. Siguen pendientes otras condiciones de iOS y la causa raíz.
+- **Seguimiento** Abierto. TASK-004.1 mitigó el escenario físico offline comunicado. TASK-006 confirmó la generación offline de ambos PDF en iPhone. Sigue pendiente comprobar el retorno desde el visor en los escenarios de descarga y compartir, en línea y sin conexión, así como confirmar la causa raíz.
 - **Diagnóstico** `pagehide` cierra deliberadamente la bóveda. Un contexto nuevo también pierde la sesión Supabase, que vive en memoria. Una prueba sintética verifica el cierre y la recuperación tras `pagehide`. Falta observar si iOS emitió ese evento o descartó el contexto al usar el visor. La URL blob y el atributo `download` son factores por comprobar en el dispositivo.
 - **Resultado esperado** Preparar el archivo dentro de XIE y entregar la descarga o compartir mediante un gesto explícito. Si el sistema cierra el contexto, poder recuperar una bóveda vigente con la frase local.
 - **Aceptación** Repetir en la PWA instalada en iPhone, en línea y sin red, y documentar el retorno para descarga y compartir. Mantener este problema abierto hasta la prueba física.
@@ -22,7 +22,7 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 ## UX-001 — Encabezado móvil demasiado alto
 
-- **Seguimiento** TASK-006 agrupa la cuenta y mueve la navegación móvil a la parte inferior. Verificación automatizada de 320 a 1280 px.
+- **Seguimiento** TASK-006 agrupa la cuenta y mueve la navegación móvil a la parte inferior. En iPhone se comunicaron cuatro accesos visibles. Queda margen para compactar el encabezado autenticado.
 
 - **Prioridad propuesta** Media.
 - **Observación** Sesión, bloqueo, cierre de sesión y conectividad ocupan demasiado espacio vertical.
@@ -31,7 +31,7 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 ## UX-002 — Controles de sincronización demasiado extensos
 
-- **Seguimiento** TASK-006 prioriza pendientes, conflictos, estado y acción de sincronizar. La capacidad conserva un resumen desplegable y las advertencias siguen visibles.
+- **Seguimiento** TASK-006 prioriza pendientes, conflictos, estado y acción de sincronizar. En iPhone, en modo avión, se comunicaron el aumento del contador de 0 a 1 y la deshabilitación de la acción de sincronizar.
 
 - **Prioridad propuesta** Media.
 - **Observación** El texto de sincronización y capacidad de la bóveda ocupa demasiado espacio en móvil.
@@ -49,7 +49,7 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 ## UX-004 — Casilla de confirmación sobredimensionada en iOS
 
-- **Seguimiento** TASK-006 limita el tamaño de la casilla y conserva una etiqueta táctil. Queda pendiente confirmar Safari y la PWA instalada en iPhone.
+- **Seguimiento** El responsable comunicó el tamaño y la alineación corregidos en escritorio y la adaptación general de controles en iPhone. La comprobación específica de la casilla de confirmación en Safari y en la PWA instalada queda pendiente.
 
 - **Prioridad propuesta** Baja.
 - **Observación** El tamaño y la alineación de la casilla desproporcionan el bloque de confirmación en Safari iOS.
@@ -62,6 +62,10 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 - **Observación** La pantalla presentaba primero el inicio remoto incluso cuando había una bóveda local y el navegador estaba sin conexión.
 - **Resultado esperado** El gestor encuentra primero **Continuar sin conexión** y distingue el desbloqueo local del inicio de sesión para sincronizar.
 - **Aceptación** Abrir sin red una bóveda vigente, comprobar que un espacio revocado sigue bloqueado y verificar el orden y los mensajes en iPhone. La regresión automatizada cubre la recuperación local y mantiene pendiente la verificación física.
+
+## Mejoras menores observadas en TASK-006
+
+Quedan pendientes, sin bloquear el siguiente incremento, el truncamiento de nombres largos en los selectores de acueducto y planta, la compactación del encabezado autenticado, la repetición de contexto antes de los formularios, la terminología técnica, la concordancia de singular y plural en los contadores y la paginación de PDF.
 
 ## TECH-001 — Advertencias de dependencias
 
