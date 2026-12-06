@@ -119,7 +119,8 @@ declare
   stamp timestamptz;
 begin
   if actor is null then return denied; end if;
-  if jsonb_typeof(request) is distinct from 'object' or octet_length(request::text) > 65536 or
+  if jsonb_typeof(request) is distinct from 'object' then return invalid; end if;
+  if octet_length(request::text) > 65536 or
       not (request ?& headers) or request - headers <> '{}' or request->'protocolVersion' <> '1'::jsonb or
       jsonb_typeof(request->'expectedVersion') <> 'number' or jsonb_typeof(request->'reason') <> 'string' or
       jsonb_typeof(request->'changes') <> 'array' then return invalid; end if;
@@ -139,7 +140,8 @@ begin
   if not found then return denied; end if;
 
   for item in select value from jsonb_array_elements(request->'changes') loop
-    if jsonb_typeof(item) <> 'object' or not (item ?& fields) or item - fields <> '{}' or
+    if jsonb_typeof(item) is distinct from 'object' then return invalid; end if;
+    if not (item ?& fields) or item - fields <> '{}' or
        coalesce(item->>'action','') not in ('create','update') or coalesce(item->>'id','') !~ uuid_pattern or
        jsonb_typeof(item->'code') <> 'string' or coalesce(item->>'code','') !~ '^[a-z][a-z0-9_]{0,99}$' or
        jsonb_typeof(item->'label') <> 'string' or jsonb_typeof(item->'unit') <> 'string' or

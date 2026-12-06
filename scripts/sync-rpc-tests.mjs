@@ -329,6 +329,11 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   assert.deepEqual(await change(manager, config(1, [{ ...newParameter, code: 'flow' }])), { status: 'validation_error', code: 'invalid_request' })
   assert.deepEqual(await change(manager, config(1, [newParameter, { ...parameter, id: c.otherParameter }])),
     { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual(await change(manager, config(1, [null])), { status: 'validation_error', code: 'invalid_request' })
+  assert.deepEqual(await change(manager, config(1, [
+    { ...newParameter, id: '00000000-0000-4000-8000-000000000000' },
+    { ...newParameter, id: c.parameter, code: 'collision' },
+  ])), { status: 'validation_error', code: 'invalid_request' })
   assert.deepEqual((await read(manager)).parameters, originalCatalog.parameters)
 
   const historic = creation(c)
