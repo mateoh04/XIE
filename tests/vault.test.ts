@@ -14,7 +14,7 @@ import type { JournalSnapshot } from '../src/domain/change-protocol'
 import { recoverConfiguration, recoveryKey } from '../src/infrastructure/configuration-recovery'
 import { configurationRequestKey, savePlantConfiguration } from '../src/infrastructure/plant-configuration-writer'
 import type { PlantConfigurationRequest } from '../src/domain/plant-configuration'
-import { documentCopyKey, readPendingDocument, releaseDocumentCopy, rememberDocumentCreation, storeDocumentCopy } from '../src/infrastructure/documents'
+import { documentCopyKey, readPendingDocument, releaseDocumentCopy, rememberDocumentCreation, storeDocumentCatalog, storeDocumentCopy } from '../src/infrastructure/documents'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
 
@@ -28,6 +28,16 @@ test('conserva archivos y pendientes cifrados y revierte una escritura documenta
   await rememberDocumentCreation(vault, request)
   await storeDocumentCopy(vault, id, 'YWJj')
   await expect(storeDocumentCopy(vault, crypto.randomUUID(), 'A'.repeat(350000))).rejects.toThrow('límite local')
+  const put = IDBObjectStore.prototype.put
+  const failure = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+    if (this.name === 'vaults') throw new DOMException('Cuota ficticia', 'QuotaExceededError')
+    return put.call(this, value, key)
+  })
+  try {
+    await expect(storeDocumentCatalog(vault, [], id)).rejects.toThrow(/espacio suficiente/)
+    await expect(releaseDocumentCopy(vault, id)).rejects.toThrow(/espacio suficiente/)
+    expect((await vault.database.metadata.get(documentCopyKey(id)))?.value).toBe('YWJj')
+  } finally { failure.mockRestore() }
   expect(await readPendingDocument(vault.database)).toEqual(request)
   vault.close()
   const reopened = await unlock(scope, passphrase)

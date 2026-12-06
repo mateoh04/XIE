@@ -192,7 +192,7 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
   expect(await demoCounts(page)).toEqual(counts)
 })
 
-test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request }) => {
+test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request, browser, baseURL }) => {
   const manifest = await request.get('/manifest.webmanifest')
   expect(manifest.ok()).toBe(true)
   expect(await manifest.json()).toMatchObject({ name: 'XIE', display: 'standalone', start_url: '/' })
@@ -211,6 +211,29 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
   await expect(page.getByRole('heading', { name: 'Acceso de organizaciones', exact: true })).toBeVisible()
   await page.goto('/historial')
   await expect(page.getByRole('heading', { name: 'Historial', exact: true })).toBeVisible()
+  const hosting = JSON.parse(await readFile('vercel.json', 'utf8')) as {
+    rewrites: { source: string; destination: string }[]
+    headers: { source: string; headers: { key: string; value: string }[] }[]
+  }
+  const sections = hosting.headers.find(rule => rule.source.startsWith('/:section('))
+  const sectionNames = sections?.source.match(/\(([^)]+)\)/)?.[1].split('|')
+  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas']))
+  expect(sections?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
+  const noWorker = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  try {
+    for (const [url, source, heading] of [
+      ['/documentos', '/documentos', 'Documentos'],
+      ['/documentos/filtros', '/documentos/:id', 'Ejemplo de limpieza de filtros'],
+      ['/mas', '/mas', 'Más'],
+    ]) {
+      expect(hosting.rewrites).toContainEqual({ source, destination: '/index.html' })
+      const entry = await noWorker.newPage()
+      expect((await entry.goto(url))?.status()).toBe(200)
+      await expect(entry.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+      expect(await entry.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+      await entry.close()
+    }
+  } finally { await noWorker.close() }
 })
 
 test('una actualización del service worker espera confirmación y conserva el borrador', async ({ page, baseURL }) => {
