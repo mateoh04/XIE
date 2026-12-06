@@ -18,6 +18,8 @@ En línea, **Obligaciones** consulta los catálogos y muestra la última descarg
 
 La solicitud manual se confirma por el gestor y se guarda cifrada antes del envío. Si no se puede confirmar, el reintento reusa el UUID y los mismos campos. Ante un conflicto se conserva la intención y se solicita revisar la versión vigente antes de enviar una nueva solicitud. Solo la ausencia explícita del RPC deshabilita las actividades remotas por incompatibilidad. Los vencimientos documentales siguen disponibles con su propio catálogo.
 
-## Despliegue futuro
+## Despliegue y validación
 
-Valida primero en Supabase efímero con `npm run test:integration`. Con autorización y respaldo, revisa `supabase db push --linked --dry-run` en el proyecto confirmado y aplica la migración en una ventana acordada. Comprueba que el vencimiento ficticio de El Frailejón del 31/12/2026 se derive automáticamente, sin sembrar actividades en producción.
+TASK-008 está desplegada. El responsable comunicó una validación inicial satisfactoria del vencimiento documental, el ciclo de actividades y la consulta offline. [Validación alojada](validation/hosted-obligations-calendar-2026-12-06.md)
+
+Para reproducir el despliegue en otro entorno, valida primero en Supabase efímero con `npm run test:integration`. Con autorización y respaldo, revisa `supabase db push --linked --dry-run` en el proyecto confirmado y aplica la migración en una ventana acordada. Verifica la derivación de vencimientos con documentos ficticios.

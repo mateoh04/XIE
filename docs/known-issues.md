@@ -76,6 +76,10 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 Quedan pendientes, sin bloquear el siguiente incremento, el truncamiento de nombres largos en los selectores de acueducto y planta, la compactación del encabezado autenticado, la repetición de contexto antes de los formularios, la terminología técnica, la concordancia de singular y plural en los contadores y la paginación de PDF.
 
+## Mejoras visuales del calendario pendientes de TASK-012
+
+Quedan pendientes los indicadores de estado con texto y color, el contador **Vence hoy**, la separación de **Hoy** y **Ver todo el mes**, el resumen accesible de vencidas de meses anteriores, los datos de versión y fechas en el detalle, y la etiqueta **Ocultar detalle** al expandir. BUG-002 sigue abierto. [Validación del calendario](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012)
+
 ## TECH-001 — Advertencias de dependencias
 
 - **Prioridad propuesta** Media.
