@@ -491,4 +491,30 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   full.fields.plantId = null
   const ownerD = d.org === c.org ? manager : peer
   assert.deepEqual(await documentary(ownerD, d.org, 'create', full), { status: 'quota' })
+
+  console.log('Obligaciones: idempotencia, versiones concurrentes y alcance')
+  const calendar = async (connection, organization, action, request = {}) => {
+    const result = await connection.rpc('manage_organization_activity', { organization, action, request })
+    assert.ok(!result.error, 'El RPC de actividades devolvió un error de transporte.')
+    return result.data
+  }
+  const eventId = id()
+  const activity = { id: eventId, requestId: eventId, expectedVersion: 0,
+    fields: { title: 'Actividad ficticia', description: '', responsible: '', dueDate: '2028-02-29',
+      category: 'interna', aqueductId: b.aqueduct, plantId: b.plant, documentId: originalDocument.id, state: 'pending' } }
+  const acceptedActivity = await calendar(userB, b.org, 'save', activity)
+  assert.equal(acceptedActivity.status, 'saved')
+  assert.deepEqual(await calendar(userB, b.org, 'save', activity), acceptedActivity)
+  assert.deepEqual(await calendar(userA, b.org, 'list'), { status: 'forbidden' })
+  assert.deepEqual(await calendar(userA, b.org, 'save', activity), { status: 'forbidden' })
+  const own = await calendar(userA, a.org, 'list')
+  assert.ok(own.activities.every(item => item.organizationId === a.org && item.id !== eventId))
+  const otherId = id()
+  assert.deepEqual(await calendar(userA, a.org, 'save', { ...activity, id: otherId, requestId: otherId,
+    fields: { ...activity.fields, aqueductId: a.aqueduct, plantId: a.plant } }), { status: 'invalid' })
+  const updates = await Promise.all(['completed', 'archived'].map(state => calendar(userB, b.org, 'save', {
+    ...activity, requestId: id(), expectedVersion: 1, fields: { ...activity.fields, state },
+  })))
+  assert.deepEqual(updates.map(result => result.status).sort(), ['conflict', 'saved'])
+  assert.equal(updates.find(result => result.status === 'saved').activity.plantId, b.plant)
 }
