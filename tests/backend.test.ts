@@ -54,7 +54,21 @@ test('aplica y lee el contrato de configuración versionada con una sesión ordi
     })
     const submit = async (input: ReturnType<typeof operation>) => (await pg.query<{ data: unknown }>(
       'select public.apply_operation_log($1::jsonb) as data', [JSON.stringify(input)])).rows[0].data
-    expect(await submit(operation(entityId, 0, []))).toMatchObject({ status: 'applied' })
+    const retire = async (input: ReturnType<typeof operation>) => (await pg.query<{ data: unknown }>(
+      'select public.resolve_or_retire_operation_log($1::jsonb) as data', [JSON.stringify(input)])).rows[0].data
+    const original = operation(entityId, 0, [])
+    expect(await submit(original)).toMatchObject({ status: 'applied' })
+    expect(await retire(original)).toMatchObject({ status: 'already_applied', operationId: original.operationId })
+    const delayed = operation(crypto.randomUUID(), 0, [])
+    const beforeRetire = await pg.query('select public.recover_operation_log_receipt($1::jsonb) as result', [JSON.stringify(delayed)])
+    expect(beforeRetire.rows).toEqual([{ result: { status: 'no_receipt' } }])
+    const retired = await retire(delayed)
+    expect(retired).toMatchObject({ status: 'retired', operationId: delayed.operationId, revisionId: delayed.revisionId })
+    expect(await retire(delayed)).toEqual(retired)
+    expect(await submit(delayed)).toEqual(retired)
+    expect(await submit({ ...delayed, reason: 'Otro motivo' })).toMatchObject({ code: 'operation_id_reused' })
+    expect(await retire({ ...operation(crypto.randomUUID(), 0, []), plantId: crypto.randomUUID() })).toMatchObject({ status: 'forbidden' })
+    await expect(pg.query('select * from xie_sync.retired_operations')).rejects.toThrow(/permission denied/)
     const enable = { ...request, requestId: crypto.randomUUID(), expectedVersion: 2,
       changes: [{ ...request.changes[0], action: 'update', required: true }] }
     await pg.query('select public.apply_plant_parameter_config($1::jsonb)', [JSON.stringify(enable)])
