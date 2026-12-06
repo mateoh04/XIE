@@ -466,7 +466,8 @@ export async function verifySyncRpc({ origin, publicKey, accounts, query, dbEnvi
   const originalDocument = requests[winner]
   const revision = { id: originalDocument.id, expectedVersion: 1, fields: { ...originalDocument.fields, archived: true } }
   assert.deepEqual(await documentary(userA, b.org, 'update', revision), { status: 'forbidden' })
-  assert.deepEqual(await documentary(userA, a.org, 'update', revision), { status: 'not_found' })
+  const ownScopeRevision = { ...revision, fields: { ...revision.fields, aqueductId: a.aqueduct, plantId: a.plant } }
+  assert.deepEqual(await documentary(userA, a.org, 'update', ownScopeRevision), { status: 'not_found' })
   const foreignRelationship = documentRequest()
   foreignRelationship.fields.aqueductId = a.aqueduct
   foreignRelationship.fields.plantId = a.plant
