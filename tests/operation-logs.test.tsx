@@ -30,6 +30,17 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); await db.delete() })
 
 describe('validación operativa', () => {
+  it('aplica la política original descargada sin reinterpretar la unidad histórica', async () => {
+    const created = await saveLog(db, input)
+    await db.operationLogs.update(created.id, { originalRequiredParameterIds: [flow.id] })
+    await db.plantParameters.update(flow.id, { active: false, unit: 'm³/h', version: 2 })
+    await db.plantParameters.update(dosage.id, { required: true })
+    const correction = { id: created.id, expectedVersion: 1, reason: 'Corrección ficticia' }
+    await expect(saveLog(db, { ...input, readings: {} }, { correction })).rejects.toMatchObject({ code: 'FORM_READING_VALIDATION' })
+    await saveLog(db, input, { correction })
+    expect((await getRecord(created.id, db))?.measurements).toMatchObject([{ unit: 'L/s', parameterVersion: 1, value: 0 }])
+  })
+
   it('distingue validación general, lecturas y transporte sin exponer valores ni claves dinámicas', async () => {
     const capture = async (operation: Promise<unknown>) => {
       const error = await operation.catch(classifyStorageError)

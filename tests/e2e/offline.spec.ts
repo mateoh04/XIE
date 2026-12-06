@@ -44,6 +44,10 @@ test('conserva un borrador sin presentar la lectura bajo una unidad nueva', asyn
   await expect(page.getByRole('alert').filter({ hasText: 'El borrador conserva tus datos' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar registro' })).toBeDisabled()
   await expect(page.getByLabel('Caudal (m³/h)', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/2,7 L\/s/)).toBeVisible()
+  await page.getByRole('button', { name: 'Actualizar borrador y archivar el original' }).click()
+  await expect(page.getByLabel('Caudal (m³/h)', { exact: true })).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Guardar registro' })).toBeEnabled()
   expect(await page.evaluate(() => new Promise<string[]>((resolve, reject) => {
     const open = indexedDB.open('xie')
     open.onerror = () => reject(open.error)

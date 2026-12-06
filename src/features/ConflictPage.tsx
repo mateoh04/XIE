@@ -26,7 +26,9 @@ export function ConflictPage() {
     const review = await db.syncConflicts.get(id)
     if (!review) return null
     const remote = review.remote && localAggregate(review.remote)
-    const parameters = editableParameters(await activeParameters(review.local.log.plantId, db), remote?.measurements ?? [])
+    const log = await db.operationLogs.get(id)
+    const parameters = editableParameters(await activeParameters(review.local.log.plantId, db), remote?.measurements ?? [],
+      log?.originalRequiredParameterIds)
     const archive = await db.syncConflictArchive.where('entityId').equals(id).sortBy('resolvedAt')
     return { review, remote, parameters, archive }
   }, [workspace, db, id])

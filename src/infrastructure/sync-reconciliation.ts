@@ -93,7 +93,7 @@ export async function reconcilePage(db: XieDatabase, expectedCursor: string, pag
       confirmedVersion = Math.max(confirmedVersion, version)
       if (version >= (original?.version ?? 0)) {
         const aggregate = localAggregate(snapshot)
-        await db.operationLogs.put(aggregate.log)
+        await db.operationLogs.put({ ...aggregate.log, originalRequiredParameterIds: original?.originalRequiredParameterIds })
         await db.measurements.where('logId').equals(entityId).delete()
         await db.measurements.bulkAdd(aggregate.measurements)
       }

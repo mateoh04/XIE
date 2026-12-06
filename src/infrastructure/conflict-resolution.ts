@@ -97,6 +97,7 @@ export async function resolveConflict(vault: ActiveVault, decision: Decision, si
         throw new Error('El diario muestra la corrección, pero falta su acuse. Los pendientes se conservaron.')
       }
       const aggregate = localAggregate(remote)
+      aggregate.log.originalRequiredParameterIds = (await db.operationLogs.get(entityId))?.originalRequiredParameterIds
       const archive: ConflictArchive = {
         id: crypto.randomUUID(), entityId, organizationId: vault.scope.organizationId, conflict: review, remote,
         actorId: vault.scope.userId, resolvedAt: new Date().toISOString(), strategy, reason, operations,
@@ -115,7 +116,8 @@ export async function resolveConflict(vault: ActiveVault, decision: Decision, si
       await db.syncRecords.put({ entityId, confirmedVersion: remote.log.version, remote })
       if (strategy !== 'server') {
         if (strategy === 'reapply') {
-          checkReapply(review.local, editableParameters(await activeParameters(aggregate.log.plantId, db), aggregate.measurements))
+          checkReapply(review.local, editableParameters(await activeParameters(aggregate.log.plantId, db),
+            aggregate.measurements, aggregate.log.originalRequiredParameterIds))
           if (review.local.measurements.some(reading =>
             reading.samplingPoint !== aggregate.measurements.find(item => item.parameterId === reading.parameterId)?.samplingPoint)) {
             throw new Error('El punto de muestreo cambió. Revisa la versión autorizada antes de introducir una corrección.')

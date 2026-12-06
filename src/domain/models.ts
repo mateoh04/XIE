@@ -9,6 +9,7 @@ export interface Scope { organizationId: string; aqueductId: string; plantId: st
 export interface Log extends Scope {
   id: string; recordedAt: string; responsibleName: string; notes: string; maintenanceDescription: string
   createdAt: string; updatedAt: string; version: number; seeded: boolean
+  originalRequiredParameterIds?: string[] | null
 }
 export interface Measurement {
   id: string; logId: string; parameterId: string; parameterCode: string; parameterLabel: string

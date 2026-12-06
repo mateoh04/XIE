@@ -43,7 +43,7 @@ test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el a
     revisionId: immutable.revisionId, appliedAt: log.createdAt,
   } : undefined)
   const connect = async (): Promise<SyncTransport> => ({
-    membership: async () => {}, catalog: async () => catalog, configurationHistory: vi.fn(), push: vi.fn(), recoverReceipt,
+    membership: async () => {}, catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(), push: vi.fn(), recoverReceipt,
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
   })
   const signal = new AbortController().signal

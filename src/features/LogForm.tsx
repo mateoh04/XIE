@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { z } from 'zod'
 import type { Measurement, Parameter, Scope } from '../domain/models'
 import { localTime } from '../domain/time'
 import type { LogInput } from '../domain/validation'
@@ -9,6 +10,24 @@ import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { activeParameters, editableParameters, getRecord, parameterSignature, saveLog, scopeOf } from '../infrastructure/repository'
 import { demoOperator } from '../infrastructure/seed'
 import { classifyStorageError, StorageFault } from '../infrastructure/storage-diagnostics'
+
+const signatureEntries = z.array(z.tuple([
+  z.string(), z.string(), z.string(), z.string(), z.number(), z.boolean(), z.string().nullable(),
+]))
+
+function originalReadings(draft: Draft, parameters: Parameter[]) {
+  let entries: unknown
+  try { entries = JSON.parse(draft.parameterSignature) } catch { entries = null }
+  const result = signatureEntries.safeParse(entries)
+  const originals = new Map(result.success ? result.data.map(entry => [entry[0], entry] as const) : [])
+  return Object.entries(draft.input.readings).map(([id, reading]) => {
+    const original = originals.get(id)
+    const current = parameters.find(parameter => parameter.id === id)
+    const compatible = !!original && !!current && current.code === original[1] && current.label === original[2] &&
+      current.unit === original[3] && current.version === original[4]
+    return { id, reading, original, current, compatible }
+  })
+}
 
 async function prepare(db: XieDatabase, scope: Scope, id: string | undefined, authenticated: boolean) {
   const record = id ? await getRecord(id, db) : null
@@ -21,7 +40,7 @@ async function prepare(db: XieDatabase, scope: Scope, id: string | undefined, au
     db.aqueducts.get(selection.aqueductId), db.plants.get(selection.plantId),
   ])
   if (plant?.available === false) throw new Error('Esta planta se conserva para consulta histórica.')
-  const available = editableParameters(parameters, record?.measurements ?? [])
+  const available = editableParameters(parameters, record?.measurements ?? [], log?.originalRequiredParameterIds)
   const [date, time] = localTime(log ? new Date(log.recordedAt) : undefined).split('T')
   const readings: LogInput['readings'] = Object.fromEntries(record?.measurements.map(item => [
     item.parameterId, { value: item.value.toLocaleString('es-CO', { maximumSignificantDigits: 21, useGrouping: false }), productName: item.productName },
@@ -79,11 +98,14 @@ function LogForm({ id, initial, draft, available, historical, context }: {
   const stale = form.expectedVersion !== initial.expectedVersion
   const currentSignature = useLiveQuery(async () => {
     const parameters = await activeParameters(initial.input.plantId, workspace.database)
-    return parameterSignature(editableParameters(parameters, historical))
-  }, [initial.input.plantId, workspace.database, historical])
+    const log = id ? await workspace.database.operationLogs.get(id) : undefined
+    return parameterSignature(editableParameters(parameters, historical, log?.originalRequiredParameterIds))
+  }, [initial.input.plantId, workspace.database, historical, id])
   const draftFromOlderCatalog = form.parameterSignature !== initial.parameterSignature
   const changedConfiguration = draftFromOlderCatalog ||
     (currentSignature !== undefined && form.parameterSignature !== currentSignature)
+  const reviewDraft = draftFromOlderCatalog && currentSignature === initial.parameterSignature && !stale
+  const original = reviewDraft ? originalReadings(form, available) : []
   useEffect(() => {
     if (!draftUnsafe && !saving) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
@@ -122,6 +144,41 @@ function LogForm({ id, initial, draft, available, historical, context }: {
     persist({ ...current, input: { ...current.input, readings: {
       ...current.input.readings, [parameter.id]: { ...existing, [key]: value },
     } } })
+  }
+
+  async function updateDraft() {
+    if (savingRef.current || !reviewDraft) return
+    savingRef.current = true
+    setSaving(true)
+    setError('')
+    const before = latest.current
+    const next: Draft = { ...before, writeId: crypto.randomUUID(), parameterSignature: initial.parameterSignature,
+      input: { ...before.input, readings: Object.fromEntries(original.filter(item => item.compatible)
+        .map(item => [item.id, item.reading])) } }
+    const db = workspace.database
+    try {
+      await queue.current
+      await workspace.commit(() => db.transaction('rw', db.drafts, db.plantParameters, db.operationLogs, async () => {
+        const stored = await db.drafts.get(before.id)
+        const log = id ? await db.operationLogs.get(id) : undefined
+        const configuration = editableParameters(await activeParameters(initial.input.plantId, db), historical,
+          log?.originalRequiredParameterIds)
+        if (!stored || stored.writeId !== before.writeId || stored.parameterSignature !== before.parameterSignature ||
+            log?.version !== before.expectedVersion || parameterSignature(configuration) !== next.parameterSignature) {
+          throw new Error('El borrador o la configuración cambió. Vuelve a abrir el formulario.')
+        }
+        await db.drafts.add({ ...stored, id: 'archive:' + crypto.randomUUID() })
+        await db.drafts.put(next)
+      }), 'draft')
+      latest.current = next
+      setForm(next)
+      setDraftState('Borrador actualizado. Completa las mediciones que correspondan.')
+    } catch {
+      setError('No se pudo actualizar el borrador. Vuelve a abrir el formulario.')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
 
   async function save(event: FormEvent) {
@@ -201,6 +258,14 @@ function LogForm({ id, initial, draft, available, historical, context }: {
           if (window.confirm('¿Reemplazar el borrador con la versión vigente?')) persist(initial)
         }}>Cargar versión vigente</button>}
         {changedConfiguration && <p>La configuración de la planta cambió. El borrador conserva tus datos y queda pendiente de revisión.</p>}
+        {changedConfiguration && !reviewDraft && !stale && <p>Vuelve a abrir el formulario para comparar el borrador con la configuración vigente.</p>}
+        {reviewDraft && <div>
+          {original.some(item => !item.compatible) && <ul>{original.filter(item => !item.compatible).map(item =>
+            <li key={item.id}><strong>{item.original?.[2] ?? 'Parámetro anterior'}</strong> · {item.reading.value} {item.original?.[3]}.
+              {' '}{item.current ? `Configuración vigente: ${item.current.label} (${item.current.unit || 'sin unidad'}).` : 'Parámetro inactivo.'}</li>)}</ul>}
+          <p>Al confirmar, se archiva el borrador original y se mantienen las lecturas compatibles. Ingresa una medición real si necesitas reemplazar una lectura.</p>
+          <button type="button" disabled={saving} onClick={() => void updateDraft()}>Actualizar borrador y archivar el original</button>
+        </div>}
       </div>}
       <div className="actions">
         <button disabled={saving || stale || changedConfiguration}>{saving ? 'Guardando…' : id ? 'Guardar corrección' : 'Guardar registro'}</button>

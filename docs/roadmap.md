@@ -20,7 +20,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-005.2 | Interfaz, actualización de catálogo y recuperación de operaciones offline | Consulta implementada. Edición deshabilitada hasta completar requisitos históricos y recuperación duradera. |
+| TASK-005.2 | Interfaz, actualización de catálogo y recuperación de operaciones offline | Consulta, requisitos históricos y actualización explícita de borradores implementados. Edición deshabilitada hasta completar la recuperación de pendientes rechazados. |
 | TASK-006 | Experiencia de usuario, interfaz móvil y corrección de incidencias | Propuesto |
 | TASK-007 | Gestión documental | Propuesto |
 | TASK-008 | Calendario de obligaciones | Propuesto |

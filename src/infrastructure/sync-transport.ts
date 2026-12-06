@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 import type { ApplyOperationLogRequest } from '../domain/sync-protocol'
 import { parsePage, parsePush, SyncProtocolError } from '../domain/change-protocol'
 import { MembershipCheckError, organizationCatalog, verifyMembership } from './catalog'
@@ -52,8 +53,22 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
     async catalog() { return organizationCatalog(client, scope.organizationId, deadline()) },
     async configurationHistory(plant: string, afterVersion: number) {
       const snapshot = await readPlantConfiguration(client, scope.organizationId, plant, deadline())
-      if (!snapshot?.canManage) throw new Error('No tienes permiso para consultar el historial de configuración.')
+      if (!snapshot) throw new Error('El historial de configuración no está disponible en este servidor.')
       return readPlantRevisions(client, scope.organizationId, plant, afterVersion, deadline())
+    },
+    async originalRequirements(ids: string[]) {
+      const result = await client.from('operation_logs').select('id,original_required_parameter_ids')
+        .eq('organization_id', scope.organizationId).in('id', ids).abortSignal(deadline())
+      signal.throwIfAborted()
+      if (result.status === 400 && result.error?.code === '42703') return undefined
+      checkError(result)
+      const parsed = z.array(z.object({
+        id: z.uuid(), original_required_parameter_ids: z.array(z.uuid()).nullable(),
+      })).safeParse(result.data)
+      if (!parsed.success || parsed.data.length !== ids.length ||
+          new Set(parsed.data.map(row => row.id)).size !== ids.length ||
+          parsed.data.some(row => !ids.includes(row.id))) throw new SyncProtocolError()
+      return parsed.data
     },
     async push(request: ApplyOperationLogRequest) {
       const result = await client.rpc('apply_operation_log', { request }).abortSignal(deadline())
