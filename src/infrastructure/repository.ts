@@ -54,7 +54,7 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
       id, organizationId, aqueductId, plantId, recordedAt: data.recordedAt, responsibleName: data.responsibleName,
       notes: data.notes, maintenanceDescription: data.maintenanceDescription, createdAt: current?.createdAt ?? now,
       updatedAt: now, version: (current?.version ?? 0) + 1, seeded: current?.seeded ?? options.seeded ?? false,
-      originalRequiredParameterIds: current?.originalRequiredParameterIds,
+      ...(current?.originalRequiredParameterIds !== undefined && { originalRequiredParameterIds: current.originalRequiredParameterIds }),
     }
     const previous = current ? await database.measurements.where('logId').equals(id).toArray() : []
     const active = await activeParameters(plantId, database)

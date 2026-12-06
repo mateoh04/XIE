@@ -59,7 +59,7 @@ La migración `20261205000700_original_measurement_requirements.sql` fija, al ac
 
 El cliente descarga esta columna con el acceso de lectura sujeto a RLS y la guarda en la bóveda al completar el diario. Hasta conocer la política autoritativa, una bóveda anterior o un servidor sin la columna usan la validación local anterior. El RPC, el contrato del diario y los acuses conservan su forma.
 
-Al reabrir un borrador desactualizado sin cambios simultáneos al registro, el formulario muestra los valores incompatibles con sus unidades originales. La confirmación archiva el borrador y conserva los valores compatibles. Las lecturas incompatibles quedan vacías en el borrador vigente para que el gestor introduzca mediciones reales. Una sola transacción conserva el original y actualiza el borrador, verificando el estado del registro, catálogo y borrador.
+Al reabrir un borrador desactualizado, el formulario muestra los valores incompatibles con sus unidades originales. La confirmación archiva el borrador y conserva los valores compatibles. Las lecturas incompatibles quedan vacías en el borrador vigente para que el gestor introduzca mediciones reales. Si también cambió el registro, se archiva el borrador y se abre la versión vigente para evitar sobrescribir la corrección concurrente. Una sola transacción conserva el original y actualiza el borrador, verificando el estado del registro, catálogo y borrador.
 
 ### Condiciones para habilitar cambios
 

@@ -104,7 +104,7 @@ function LogForm({ id, initial, draft, available, historical, context }: {
   const draftFromOlderCatalog = form.parameterSignature !== initial.parameterSignature
   const changedConfiguration = draftFromOlderCatalog ||
     (currentSignature !== undefined && form.parameterSignature !== currentSignature)
-  const reviewDraft = draftFromOlderCatalog && currentSignature === initial.parameterSignature && !stale
+  const reviewDraft = draftFromOlderCatalog && currentSignature === initial.parameterSignature
   const original = reviewDraft ? originalReadings(form, available) : []
   useEffect(() => {
     if (!draftUnsafe && !saving) return
@@ -152,9 +152,10 @@ function LogForm({ id, initial, draft, available, historical, context }: {
     setSaving(true)
     setError('')
     const before = latest.current
-    const next: Draft = { ...before, writeId: crypto.randomUUID(), parameterSignature: initial.parameterSignature,
-      input: { ...before.input, readings: Object.fromEntries(original.filter(item => item.compatible)
-        .map(item => [item.id, item.reading])) } }
+    const next: Draft = stale ? { ...initial, writeId: crypto.randomUUID() }
+      : { ...before, writeId: crypto.randomUUID(), parameterSignature: initial.parameterSignature,
+        input: { ...before.input, readings: Object.fromEntries(original.filter(item => item.compatible)
+          .map(item => [item.id, item.reading])) } }
     const db = workspace.database
     try {
       await queue.current
@@ -164,7 +165,7 @@ function LogForm({ id, initial, draft, available, historical, context }: {
         const configuration = editableParameters(await activeParameters(initial.input.plantId, db), historical,
           log?.originalRequiredParameterIds)
         if (!stored || stored.writeId !== before.writeId || stored.parameterSignature !== before.parameterSignature ||
-            log?.version !== before.expectedVersion || parameterSignature(configuration) !== next.parameterSignature) {
+            log?.version !== initial.expectedVersion || parameterSignature(configuration) !== next.parameterSignature) {
           throw new Error('El borrador o la configuración cambió. Vuelve a abrir el formulario.')
         }
         await db.drafts.add({ ...stored, id: 'archive:' + crypto.randomUUID() })
@@ -263,7 +264,9 @@ function LogForm({ id, initial, draft, available, historical, context }: {
           {original.some(item => !item.compatible) && <ul>{original.filter(item => !item.compatible).map(item =>
             <li key={item.id}><strong>{item.original?.[2] ?? 'Parámetro anterior'}</strong> · {item.reading.value} {item.original?.[3]}.
               {' '}{item.current ? `Configuración vigente: ${item.current.label} (${item.current.unit || 'sin unidad'}).` : 'Parámetro inactivo.'}</li>)}</ul>}
-          <p>Al confirmar, se archiva el borrador original y se mantienen las lecturas compatibles. Ingresa una medición real si necesitas reemplazar una lectura.</p>
+          <p>{stale
+            ? 'El registro también cambió. Al confirmar, se archiva el borrador original y se abre la versión vigente del registro.'
+            : 'Al confirmar, se archiva el borrador original y se mantienen las lecturas compatibles. Ingresa una medición real si necesitas reemplazar una lectura.'}</p>
           <button type="button" disabled={saving} onClick={() => void updateDraft()}>Actualizar borrador y archivar el original</button>
         </div>}
       </div>}

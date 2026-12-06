@@ -97,7 +97,8 @@ export async function resolveConflict(vault: ActiveVault, decision: Decision, si
         throw new Error('El diario muestra la corrección, pero falta su acuse. Los pendientes se conservaron.')
       }
       const aggregate = localAggregate(remote)
-      aggregate.log.originalRequiredParameterIds = (await db.operationLogs.get(entityId))?.originalRequiredParameterIds
+      const originalRequired = (await db.operationLogs.get(entityId))?.originalRequiredParameterIds
+      if (originalRequired !== undefined) aggregate.log.originalRequiredParameterIds = originalRequired
       const archive: ConflictArchive = {
         id: crypto.randomUUID(), entityId, organizationId: vault.scope.organizationId, conflict: review, remote,
         actorId: vault.scope.userId, resolvedAt: new Date().toISOString(), strategy, reason, operations,
