@@ -77,6 +77,8 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
 
   const documentTitle = 'Documento ficticio ' + crypto.randomUUID().slice(0, 8)
   const updatedTitle = documentTitle + ' actualizado'
+  const activityTitle = documentTitle + ' · actividad interna'
+  const today = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'America/Bogota' }).format()
   const documentContents = Buffer.from('%PDF-1.4\nArchivo ficticio de pruebas')
   test.info().annotations.push({ type: 'sync-checkpoint', description: 'cargar documento y reintentar tras perder la respuesta' })
   async function documents() {
@@ -92,6 +94,7 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await documentForm.getByRole('combobox', { name: 'Acueducto', exact: true }).selectOption(process.env.XIE_TEST_AQUEDUCT_A!)
   await documentForm.getByRole('combobox', { name: 'Planta', exact: true }).selectOption(process.env.XIE_TEST_PLANT_A!)
   await documentForm.getByLabel('Fecha del documento', { exact: true }).fill('2026-12-06')
+  await documentForm.getByLabel('Fecha de vencimiento', { exact: true }).fill(today)
   await page.getByLabel('Archivo · máximo 2 MiB').setInputFiles({
     name: 'documento-ficticio.pdf', mimeType: 'application/pdf', buffer: documentContents,
   })
@@ -124,6 +127,21 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByText('6/12/2026', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar para consultar sin conexión' }).click()
   await expect(page.getByText('Copia disponible sin conexión.', { exact: true })).toBeVisible()
+  async function obligations() {
+    const more = page.getByRole('link', { name: 'Más', exact: true })
+    if (await more.isVisible()) await more.click()
+    await page.getByRole('link', { name: 'Obligaciones', exact: true }).click()
+  }
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'crear actividad y comprobar vencimiento derivado' })
+  await obligations()
+  await expect(page.getByText(updatedTitle, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Añadir actividad' }).click()
+  const activityForm = page.getByRole('form', { name: 'Datos de la actividad' })
+  await activityForm.getByRole('textbox', { name: 'Título' }).fill(activityTitle)
+  await activityForm.getByRole('combobox', { name: 'Acueducto', exact: true }).selectOption(process.env.XIE_TEST_AQUEDUCT_A!)
+  await activityForm.getByRole('combobox', { name: 'Planta', exact: true }).selectOption(process.env.XIE_TEST_PLANT_A!)
+  await activityForm.getByRole('button', { name: 'Guardar actividad' }).click()
+  await expect(page.getByText('Actividad guardada.', { exact: true })).toBeVisible()
 
   await context.setOffline(true)
   await page.reload()
@@ -137,6 +155,11 @@ test('reabre la bóveda autenticada sin red y aísla cuentas y demostración', a
   await expect(page.getByRole('alert')).toContainText('frase de acceso es incorrecta')
   await openVault(page, passphrase)
   await expect(page.getByText('Acceso local sin conexión', { exact: true })).toBeVisible()
+  test.info().annotations.push({ type: 'sync-checkpoint', description: 'consultar calendario después de desbloquear sin red' })
+  await obligations()
+  await expect(page.getByText(updatedTitle, { exact: true })).toBeVisible()
+  await expect(page.getByText(activityTitle, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Añadir actividad' })).toBeDisabled()
   test.info().annotations.push({ type: 'sync-checkpoint', description: 'consultar y liberar la copia después de reabrir sin red' })
   await documents()
   await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill(documentTitle)

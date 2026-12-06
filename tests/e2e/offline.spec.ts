@@ -27,8 +27,8 @@ test('mantiene navegación y formularios accesibles desde 320 px hasta escritori
     await expect(time).toBeFocused()
     expect(await withinViewport(), `Registro a ${width}px`).toBe(true)
     if (width === 390) await page.screenshot({ path: testInfo.outputPath('nuevo-registro-390.png') })
-    for (const name of ['Historial', 'Informes', 'Documentos', 'Ajustes']) {
-      if (width < 860 && (name === 'Ajustes' || name === 'Documentos')) await nav.getByRole('link', { name: 'Más' }).click()
+    for (const name of ['Historial', 'Informes', 'Documentos', 'Obligaciones', 'Ajustes']) {
+      if (width < 860 && ['Ajustes', 'Documentos', 'Obligaciones'].includes(name)) await nav.getByRole('link', { name: 'Más' }).click()
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       expect(await withinViewport(), `${name} a ${width}px`).toBe(true)
@@ -66,6 +66,24 @@ test('consulta y filtra documentos ficticios sin conexión', async ({ page, cont
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Descargar archivo', exact: true }).click()
   expect((await download).suggestedFilename()).toBe('ejemplo-filtros.png')
+})
+
+test('navega y consulta la agenda ficticia sin conexión tras recargar', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Consultar calendario' }).click()
+  await context.setOffline(true)
+  await page.reload()
+  const month = page.locator('.calendar-header h2')
+  const original = await month.textContent()
+  await page.getByRole('button', { name: 'Mes siguiente' }).click()
+  await expect(month).not.toHaveText(original!)
+  await page.getByRole('button', { name: 'Mes anterior' }).click()
+  await expect(month).toHaveText(original!)
+  await page.getByRole('button', { name: 'Hoy', exact: true }).click()
+  await expect(page.getByText('Organizar el archivo de demostración', { exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Origen', exact: true }).selectOption('document')
+  await expect(page.getByText('No hay eventos para estas fechas y filtros.')).toBeVisible()
 })
 
 test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {
@@ -217,7 +235,7 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
   }
   const sections = hosting.headers.find(rule => rule.source.startsWith('/:section('))
   const sectionNames = sections?.source.match(/\(([^)]+)\)/)?.[1].split('|')
-  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas']))
+  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas', 'obligaciones']))
   expect(sections?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
   const noWorker = await browser.newContext({ baseURL, serviceWorkers: 'block' })
   try {
@@ -225,6 +243,7 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
       ['/documentos', '/documentos', 'Documentos'],
       ['/documentos/filtros', '/documentos/:id', 'Ejemplo de limpieza de filtros'],
       ['/mas', '/mas', 'Más'],
+      ['/obligaciones', '/obligaciones', 'Obligaciones'],
     ]) {
       expect(hosting.rewrites).toContainEqual({ source, destination: '/index.html' })
       const entry = await noWorker.newPage()

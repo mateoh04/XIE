@@ -8,6 +8,7 @@ import type { VaultScope } from './vault'
 import { readPlantConfiguration, readPlantRevisions } from './plant-configuration-reader'
 import { plantConfigurationResult, type PlantConfigurationRequest } from '../domain/plant-configuration'
 import { documentResponse } from '../domain/documents'
+import { activityResponse, type ActivityRequest } from '../domain/obligations'
 
 export class SyncFault extends Error {
   constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
@@ -52,6 +53,23 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
   }
   return {
     membership,
+    async activities(request?: ActivityRequest) {
+      const result = await client.rpc('manage_organization_activity', {
+        organization: scope.organizationId, action: request ? 'save' : 'list', request: request ?? {},
+      }).abortSignal(deadline())
+      signal.throwIfAborted()
+      if (result.status === 404 && result.error?.code === 'PGRST202') return undefined
+      checkError(result)
+      const parsed = activityResponse.safeParse(result.data)
+      if (!parsed.success) throw new SyncProtocolError()
+      const value = parsed.data
+      const items = value.status === 'listed' ? value.activities : value.status === 'saved' ? [value.activity] : []
+      if (items.some(item => item.organizationId !== scope.organizationId) ||
+          new Set(items.map(item => item.id)).size !== items.length ||
+          (value.status === 'saved' && (!request || value.requestId !== request.requestId || value.activity.id !== request.id ||
+            value.activity.version !== request.expectedVersion + 1))) throw new SyncProtocolError()
+      return value
+    },
     async documents(action: 'list' | 'download' | 'create' | 'update', request: object = {}) {
       const result = await client.rpc('manage_organization_document', {
         organization: scope.organizationId, action, request,

@@ -56,6 +56,8 @@ export function Dashboard({ scope, suffix }: { scope: Scope; suffix: string }) {
     </section>
     <section className="card"><div className="section-header"><h2>Documentos</h2>
       <Link to={path('/documentos') + suffix}>Consultar documentos</Link></div></section>
+    <section className="card"><div className="section-header"><h2>Obligaciones</h2>
+      <Link to={path('/obligaciones') + suffix}>Consultar calendario</Link></div></section>
     <section className="card"><h2>Disponibilidad</h2><p>{online ? 'El navegador indica conexión' : 'Sin conexión'}. <OfflineText />.</p></section>
   </>
 }

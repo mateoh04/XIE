@@ -18,7 +18,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/:section(historial|informes|documentos|mas|ajustes|registro|acceso)/:path*",
+      "source": "/:section(historial|informes|documentos|obligaciones|mas|ajustes|registro|acceso)/:path*",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }
   ],
@@ -27,6 +27,7 @@
     { "source": "/informes", "destination": "/index.html" },
     { "source": "/documentos", "destination": "/index.html" },
     { "source": "/documentos/:id", "destination": "/index.html" },
+    { "source": "/obligaciones", "destination": "/index.html" },
     { "source": "/mas", "destination": "/index.html" },
     { "source": "/ajustes", "destination": "/index.html" },
     { "source": "/registro/:path*", "destination": "/index.html" },
