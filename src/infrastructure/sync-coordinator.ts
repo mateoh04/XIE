@@ -181,9 +181,10 @@ export class SyncCoordinator {
       } else {
         if (response.status === 'forbidden') await transport.membership()
         this.guard()
-        const type = response.status === 'forbidden' ? 'authorization_error' : response.status
+        const type = response.status === 'forbidden' ? 'authorization_error'
+          : response.status === 'retired' ? 'configuration_conflict' : response.status
         const remote = 'serverSnapshot' in response ? response.serverSnapshot ?? undefined : undefined
-        const code = 'code' in response ? response.code : 'operation_not_authorized'
+        const code = 'code' in response ? response.code : response.status === 'retired' ? 'operation_retired' : 'operation_not_authorized'
         await this.commit(async () => preserveReview(db, await pendingByVersion(db, operation.entityId), type, remote, code))
       }
     }

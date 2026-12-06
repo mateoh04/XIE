@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { plantConfigurationHistory, plantConfigurationSnapshot } from '../domain/plant-configuration'
 
-export async function readPlantConfiguration(client: SupabaseClient, organization: string, plant: string, signal: AbortSignal) {
-  const result = await client.rpc('read_plant_parameter_config', { organization, plant }).abortSignal(signal)
+export async function readPlantConfiguration(client: SupabaseClient, organization: string, plant: string, signal: AbortSignal,
+  endpoint: 'read_plant_parameter_config' | 'read_manageable_plant_configuration' = 'read_plant_parameter_config') {
+  const result = await client.rpc(endpoint, { organization, plant }).abortSignal(signal)
   signal.throwIfAborted()
   if (result.status === 404 && result.error?.code === 'PGRST202') return undefined
   const parsed = plantConfigurationSnapshot.safeParse(result.data)

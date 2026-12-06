@@ -41,7 +41,13 @@ La huella SHA-256 cubre el JSONB con textos recortados, enteros normalizados y c
 
 El RPC operativo conserva su contrato. Una creación offline con unidad, etiqueta o versión anterior, o con una lectura ahora inactiva, puede devolver `configuration_conflict/unverified_parameter_version`. La falta de una lectura obligatoria puede devolver `validation_error/required_measurement_missing`. Una corrección histórica puede conservar una lectura que coincide con la instantánea aceptada en el agregado vigente mientras satisfaga las demás reglas. La lectura conserva unidad, versión y valor. `dosage` mantiene la exigencia del producto realmente usado, separado de la sugerencia.
 
-Una creación rechazada puede carecer de versión remota y el flujo actual de resolución entre versiones no la puede recuperar. `recover_operation_log_receipt` comprueba huella y membresía bajo el bloqueo de solicitud, pero devuelve `no_receipt` sin reservar ese UUID ni impedir que una solicitud atrasada lo aplique después. El diario aporta evidencia de lo ya confirmado. Un Web Lock protege las pestañas locales, pero no extiende esa exclusión al servidor una vez finaliza la consulta. Se debe verificar esa carrera y conservar la cadena de pendientes hasta tener una sustitución segura. La comparación debe pedir una lectura nueva real o el retiro explícito si es opcional. Los casos sin medición permanecen en revisión.
+### Retiro de solicitudes y recuperación reanudable
+
+La migración `20261205000800_operation_fencing.sql` incorpora `resolve_or_retire_operation_log`. Comparte con `apply_operation_log` la validación, huella canónica y bloqueo de solicitud. Un acuse existente se devuelve sin modificaciones. Si la solicitud no se aplicó, se registra un retiro duradero. Las aplicaciones tardías del mismo UUID y huella reciben el retiro. Otro contenido o actor no puede reutilizarlo. La tabla privada admite lectura e inserción para el rol interno, sin permisos de actualización o borrado. El retiro queda fuera del diario y se distingue de un acuse de aplicación. `recover_operation_log_receipt` conserva su comportamiento de consulta.
+
+En **Revisar conflicto**, compara la intención local con la configuración vigente. Conserva las lecturas compatibles, escribe una nueva medición real para las incompatibles o deja vacías las opcionales. Si no tienes una lectura obligatoria, deja el registro en revisión. La confirmación guarda un plan cifrado con la decisión y las solicitudes originales antes de hablar con el servidor. La recuperación consulta el diario y el catálogo, resuelve todas las solicitudes de la cadena y vuelve a comprobar el registro y el catálogo antes de archivar. Si cambia la comparación, requiere una nueva decisión. Después de una interrupción, **Reanudar recuperación confirmada** vuelve a comprobar y reintenta las mismas solicitudes.
+
+La transacción local final archiva operaciones, revisiones, borrador original, solicitudes y confirmaciones de retiro. Solo sustituye operaciones con retiro verificado y guarda los acuses de las aplicadas cuya revisión aparece en el diario. La nueva intención conserva el identificador del registro y usa nuevos UUID para la solicitud y revisión. La recuperación de una creación sin versión remota genera una creación local nueva con el mismo identificador.
 
 ## Activación futura
 
@@ -51,7 +57,7 @@ En **Ajustes → Configuración de PTAP**, selecciona la planta para consultar p
 
 Cada instantánea validada incluye la versión y los parámetros de una sola planta. El catálogo completo se guarda mediante la transacción existente de la bóveda, sin extender la autorización offline. Las bóvedas anteriores conservan su estructura y muestran una versión desconocida hasta la siguiente descarga. Solo HTTP 404 con `PGRST202` del RPC de lectura habilita la consulta compatible mediante tablas. Un error de red, autorización o contrato deja intacta la copia local. Las mediciones de registros e informes conservan sus instantáneas.
 
-La entrega es parcial y mantiene la edición deshabilitada en la interfaz para todos los roles. Los registros rechazados todavía no tienen un flujo que verifique el acuse original y el diario, preserve la cadena cifrada de pendientes y permita sustituirla atómicamente tras una decisión expresa. La escritura de configuración queda pendiente de conservar el UUID y la solicitud cifrada ante un resultado incierto. Se mantienen las revisiones, los pendientes existentes y la resolución ordinaria de versiones.
+Para editar, abre **Verificar permiso de edición**. La sesión debe ser de un gestor activo con `can_manage_parameters` y el servidor debe exponer el RPC incorporado con la migración de retiro. Selecciona un parámetro o crea uno, revisa sus campos y escribe el motivo. Si se pierde la respuesta, **Reintentar solicitud de configuración** envía el contenido persistido con el mismo UUID. La edición siguiente espera hasta obtener un resultado verificable y actualizar la copia local. Los catálogos alojados anteriores, la demostración y el acceso offline quedan en modo de consulta.
 
 ### Requisitos históricos y borradores
 
@@ -63,8 +69,8 @@ Al reabrir un borrador desactualizado, el formulario muestra los valores incompa
 
 ### Condiciones para habilitar cambios
 
-1. Completar la recuperación, los requisitos históricos y la escritura. Ejecutar `supabase start` y `npm run test:integration` con usuarios ficticios de dos organizaciones. Comprobar migraciones, privilegios, RLS, solicitudes repetidas, bóvedas existentes y recuperación con uno o varios pendientes.
+1. Ejecutar `supabase start` y `npm run test:integration` con usuarios ficticios de dos organizaciones. Comprobar migraciones, privilegios, RLS, solicitudes repetidas, bóvedas existentes y recuperación con uno o varios pendientes.
 2. Con autorización de despliegue y el proyecto confirmado, revisar `supabase db push --linked --dry-run`. Aplicar mediante `supabase db push --linked` en la ventana acordada tras revisar la lista de migraciones y preparar un respaldo.
 3. Mantener `can_manage_parameters` en `false` mientras se comprueban acceso, migraciones, privacidad, consulta y recuperación física. Después, asignar la capacidad solo mediante un canal administrativo autenticado. Verificar organización, usuario gestor activo y ambiente, registrar el motivo y confirmar el acceso con la cuenta ordinaria.
 
-La migración nueva queda verificada en entornos de prueba. Su aplicación al entorno alojado requiere autorización.
+Las migraciones nuevas requieren autorización antes de aplicarse al entorno alojado.

@@ -11,8 +11,123 @@ import { retryDelay } from '../src/infrastructure/sync-coordinator'
 import { checkReapply, resolveConflict, resolutionInput } from '../src/infrastructure/conflict-resolution'
 import type { SyncTransport } from '../src/infrastructure/sync-transport'
 import type { JournalSnapshot } from '../src/domain/change-protocol'
+import { recoverConfiguration, recoveryKey } from '../src/infrastructure/configuration-recovery'
+import { configurationRequestKey, savePlantConfiguration } from '../src/infrastructure/plant-configuration-writer'
+import type { PlantConfigurationRequest } from '../src/domain/plant-configuration'
 
 const passphrase = 'Frase de pruebas, larga y ficticia'
+
+test('reintenta una edición con la misma solicitud durable tras perder la respuesta', async () => {
+  const { scope, catalog, parameterId } = fixture()
+  const vault = await provision(scope, catalog, passphrase, 7, 10)
+  const plantId = catalog.plants[0].id
+  const request: PlantConfigurationRequest = {
+    protocolVersion: 1, organizationId: scope.organizationId, plantId, requestId: crypto.randomUUID(), expectedVersion: 1,
+    reason: 'Ajuste ficticio', changes: [{ action: 'update', id: parameterId, code: 'flow', label: 'Caudal revisado',
+      active: true, required: false, unit: 'L/s', displayOrder: 0, productName: null }],
+  }
+  let version = 1
+  let permitted = false
+  const applyConfiguration = vi.fn<SyncTransport['applyConfiguration']>().mockImplementationOnce(async () => {
+    version = 2
+    throw new Error('Respuesta perdida')
+  }).mockResolvedValueOnce({ status: 'already_applied', requestId: request.requestId, version: 2, changed: true })
+  const connect = async (): Promise<SyncTransport> => ({
+    membership: vi.fn(), configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    resolveOrRetire: vi.fn(), push: vi.fn(), pull: vi.fn(), recoverReceipt: vi.fn(), applyConfiguration,
+    configurationForEditing: async () => ({ status: 'ok', plantId, organizationId: scope.organizationId,
+      version, canManage: permitted, parameters: [] }),
+    catalog: async () => ({ ...catalog, plants: [{ ...catalog.plants[0], parameterConfigVersion: version }] }),
+  })
+  vi.stubGlobal('navigator', { onLine: true,
+    locks: { request: (_name: string, _options: unknown, callback: () => Promise<void>) => callback() } })
+  const signal = new AbortController().signal
+  const key = configurationRequestKey(plantId)
+  try {
+    await expect(savePlantConfiguration(vault, plantId, request, signal, connect)).rejects.toThrow('no autoriza')
+    expect(await vault.database.metadata.get(key)).toBeUndefined()
+    permitted = true
+    await expect(savePlantConfiguration(vault, plantId, request, signal, connect)).rejects.toThrow('Respuesta perdida')
+    expect(JSON.parse((await vault.database.metadata.get(key))!.value)).toEqual(request)
+    vault.close()
+    const reopened = await unlock(scope, passphrase)
+    try {
+      await expect(savePlantConfiguration(reopened, plantId, { ...request, requestId: crypto.randomUUID() }, signal, connect))
+        .rejects.toThrow('solicitud pendiente')
+      await savePlantConfiguration(reopened, plantId, undefined, signal, connect)
+      expect(applyConfiguration.mock.calls).toEqual([[request], [request]])
+      expect(await reopened.database.metadata.get(key)).toBeUndefined()
+      expect(await reopened.database.plants.get(plantId)).toMatchObject({ parameterConfigVersion: 2 })
+    } finally { reopened.close() }
+  } finally {
+    vault.close()
+    vi.unstubAllGlobals()
+  }
+})
+
+test('reanuda una creación retirada y archiva su cadena tras reabrir la bóveda', async () => {
+  const { scope, catalog, input, parameterId } = fixture()
+  const original = await provision(scope, catalog, passphrase, 7, 10)
+  const db = original.database
+  const log = await original.commit(() => saveLog(db, input, { actorId: scope.userId }))
+  await original.commit(() => saveLog(db, input, { actorId: scope.userId,
+    correction: { id: log.id, expectedVersion: 1, reason: 'Ajuste ficticio' } }))
+  const operations = await pendingByVersion(db, log.id)
+  const revisions = await db.logRevisions.where('logId').equals(log.id).toArray()
+  await original.commit(async () => {
+    await db.drafts.put({ id: 'correction:' + log.id, input, parameterSignature: '', reason: 'Borrador ficticio' })
+    await preserveReview(db, operations, 'configuration_conflict')
+  })
+  catalog.plants[0].parameterConfigVersion = 2
+  catalog.parameters[0] = { ...catalog.parameters[0], unit: 'm³/h', version: 2 }
+  const decision = { entityId: log.id, detectedAt: (await db.syncConflicts.get(log.id))!.detectedAt,
+    catalogVersion: 2, signature: parameterSignature(catalog.parameters), reason: 'Nueva lectura ficticia',
+    input: { ...input, readings: { [parameterId]: { value: '1,25' } } } }
+  const retired = new Set<string>()
+  let interrupt = true
+  const connect = async (): Promise<SyncTransport> => ({
+    membership: vi.fn(), catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
+    push: vi.fn(), recoverReceipt: vi.fn(),
+    pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
+    resolveOrRetire: async request => {
+      retired.add(request.operationId)
+      if (interrupt) throw new Error('Respuesta perdida')
+      return { status: 'retired', operationId: request.operationId, entityId: request.entityId,
+        revisionId: request.revisionId, retiredAt: '2026-12-05T12:00:00Z' }
+    },
+  })
+  vi.stubGlobal('navigator', { onLine: true,
+    locks: { request: (_name: string, _options: unknown, callback: () => Promise<void>) => callback() } })
+  const signal = new AbortController().signal
+  try {
+    await expect(recoverConfiguration(original, decision, signal, connect)).rejects.toThrow('Respuesta perdida')
+    expect(await db.metadata.get(recoveryKey(log.id))).toBeDefined()
+    expect(await pendingByVersion(db, log.id)).toEqual(operations)
+    original.close()
+    interrupt = false
+    const reopened = await unlock(scope, passphrase)
+    try {
+      catalog.plants[0].parameterConfigVersion = 3
+      await expect(recoverConfiguration(reopened, decision, signal, connect)).rejects.toThrow('Cambió el catálogo')
+      expect(await pendingByVersion(reopened.database, log.id)).toEqual(operations)
+      await recoverConfiguration(reopened, { ...decision, catalogVersion: 3 }, signal, connect)
+      expect(retired).toEqual(new Set(operations.map(item => item.operationId)))
+      const [replacement] = await pendingByVersion(reopened.database, log.id)
+      expect(replacement).toMatchObject({ entityId: log.id, baseVersion: 0, targetVersion: 1,
+        payload: { measurements: [{ unit: 'm³/h', value: 1.25 }] } })
+      expect(retired.has(replacement.operationId)).toBe(false)
+      const [archive] = await reopened.database.syncConflictArchive.toArray()
+      expect(archive.operations).toEqual(operations)
+      expect(archive.conflict.revisions).toEqual(revisions)
+      expect(archive.draft?.reason).toBe('Borrador ficticio')
+      expect(await reopened.database.metadata.get(recoveryKey(log.id))).toBeUndefined()
+    } finally { reopened.close() }
+  } finally {
+    original.close()
+    vi.unstubAllGlobals()
+  }
+})
 
 test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el archivo tras reabrir', async strategy => {
   const { scope, catalog, input, parameterId } = fixture()
@@ -43,7 +158,8 @@ test.each(['server', 'reapply', 'manual'] as const)('resuelve %s y conserva el a
     revisionId: immutable.revisionId, appliedAt: log.createdAt,
   } : undefined)
   const connect = async (): Promise<SyncTransport> => ({
-    membership: async () => {}, catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(), push: vi.fn(), recoverReceipt,
+    membership: async () => {}, catalog: async () => catalog, configurationHistory: vi.fn(), originalRequirements: vi.fn(),
+    push: vi.fn(), recoverReceipt, resolveOrRetire: vi.fn(), configurationForEditing: vi.fn(), applyConfiguration: vi.fn(),
     pull: async after => ({ status: 'ok', organizationId: scope.organizationId, nextCursor: after, hasMore: false, changes: [] }),
   })
   const signal = new AbortController().signal

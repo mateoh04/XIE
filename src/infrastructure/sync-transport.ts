@@ -6,6 +6,7 @@ import { MembershipCheckError, organizationCatalog, verifyMembership } from './c
 import { config, supabase } from './supabase'
 import type { VaultScope } from './vault'
 import { readPlantConfiguration, readPlantRevisions } from './plant-configuration-reader'
+import { plantConfigurationResult, type PlantConfigurationRequest } from '../domain/plant-configuration'
 
 export class SyncFault extends Error {
   constructor(readonly kind: 'transient' | 'session' | 'revoked', message: string) { super(message) }
@@ -56,6 +57,19 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
       if (!snapshot) throw new Error('El historial de configuración no está disponible en este servidor.')
       return readPlantRevisions(client, scope.organizationId, plant, afterVersion, deadline())
     },
+    async configurationForEditing(plant: string) {
+      return readPlantConfiguration(client, scope.organizationId, plant, deadline(), 'read_manageable_plant_configuration')
+    },
+    async applyConfiguration(request: PlantConfigurationRequest) {
+      const result = await client.rpc('apply_plant_parameter_config', { request }).abortSignal(deadline())
+      checkError(result)
+      const parsed = plantConfigurationResult.safeParse(result.data)
+      if (!parsed.success || ('requestId' in parsed.data &&
+          (parsed.data.requestId !== request.requestId || parsed.data.version !== request.expectedVersion + Number(parsed.data.changed)))) {
+        throw new SyncProtocolError()
+      }
+      return parsed.data
+    },
     async originalRequirements(ids: string[]) {
       const result = await client.from('operation_logs').select('id,original_required_parameter_ids')
         .eq('organization_id', scope.organizationId).in('id', ids).abortSignal(deadline())
@@ -81,6 +95,13 @@ export async function openSyncTransport(scope: VaultScope, signal: AbortSignal) 
       if (JSON.stringify(result.data) === '{"status":"no_receipt"}') return undefined
       const response = parsePush(result.data, request)
       if (response.status === 'already_applied') return response
+      throw new SyncProtocolError()
+    },
+    async resolveOrRetire(request: ApplyOperationLogRequest) {
+      const result = await client.rpc('resolve_or_retire_operation_log', { request }).abortSignal(deadline())
+      checkError(result)
+      const response = parsePush(result.data, request)
+      if (response.status === 'retired' || response.status === 'already_applied') return response
       throw new SyncProtocolError()
     },
     async pull(after: string, limit: number) {

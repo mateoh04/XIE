@@ -42,7 +42,7 @@ interface Decision {
 
 const stale = () => new Error('La versión del servidor cambió. Revisa la comparación actualizada antes de confirmar.')
 
-async function catchUp(vault: ActiveVault, transport: SyncTransport) {
+export async function catchUp(vault: ActiveVault, transport: SyncTransport) {
   const db = vault.database
   for (let count = 0; count < 32; count++) {
     const cursor = (await db.metadata.get(cursorKey))?.value ?? '0'

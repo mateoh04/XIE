@@ -5,6 +5,8 @@ import { useStatus } from '../app/Status'
 import type { Parameter, Plant } from '../domain/models'
 import { formatTime } from '../domain/time'
 import { openSyncTransport } from '../infrastructure/sync-transport'
+import { ActiveVault } from '../infrastructure/vault'
+import { PlantConfigurationEditor } from './PlantConfigurationEditor'
 
 type RevisionPage = Awaited<ReturnType<Awaited<ReturnType<typeof openSyncTransport>>['configurationHistory']>>
 type DisplayParameter = Pick<Parameter, 'id' | 'label' | 'unit' | 'active' | 'required' | 'displayOrder'> & { productName?: string | null }
@@ -18,7 +20,8 @@ function Parameters({ items }: { items: DisplayParameter[] }) {
 }
 
 export function PlantConfiguration({ plant }: { plant: Plant }) {
-  const { database, scope } = useWorkspace()
+  const workspace = useWorkspace()
+  const { database, scope } = workspace
   const { online } = useStatus()
   const local = useLiveQuery(() => database.transaction('r', database.plants, database.plantParameters, async () => ({
     version: (await database.plants.get(plant.id))?.parameterConfigVersion,
@@ -58,7 +61,8 @@ export function PlantConfiguration({ plant }: { plant: Plant }) {
       {online ? ' Usa Sincronizar ahora para actualizarla.' : ' Sin conexión. La copia puede estar desactualizada.'}</p>
     }
     {!scope && <p>Catálogo de demostración.</p>}
-    <p>La edición está deshabilitada.</p>
+    {online && local?.version !== undefined && plant.available !== false && workspace instanceof ActiveVault
+      ? <PlantConfigurationEditor plant={plant} vault={workspace} /> : <p>La edición está deshabilitada.</p>}
     {local ? <Parameters items={local.parameters} /> : <p role="status">Cargando parámetros…</p>}
     {scope && online && plant.available !== false && local?.version !== undefined && <>
       <button type="button" disabled={busy} onClick={() => void loadHistory(1)}>Consultar historial de configuración</button>

@@ -14,6 +14,7 @@ function validate<T>(code: 'FORM_LOG_VALIDATION' | 'FORM_READING_VALIDATION' | '
 
 export async function saveLog(database: XieDatabase, input: LogInput, options: {
   correction?: { id: string; expectedVersion: number; reason: string }
+  replacementId?: string
   draft?: { id: string; writeId: string }
   seeded?: boolean
   expectedParameterSignature?: string
@@ -48,7 +49,10 @@ export async function saveLog(database: XieDatabase, input: LogInput, options: {
     if (current && (current.plantId !== plantId || current.aqueductId !== aqueductId || current.organizationId !== organizationId)) {
       throw new StorageFault('CATALOG_MISMATCH', 'Una corrección no puede trasladar el registro a otra planta.')
     }
-    const id = current?.id ?? crypto.randomUUID()
+    const id = current?.id ?? options.replacementId ?? crypto.randomUUID()
+    if (!current && options.replacementId && await database.operationLogs.get(id)) {
+      throw new StorageFault('FORM_STALE_REVISION', 'El registro cambió antes de recuperar la creación.')
+    }
     const now = new Date().toISOString()
     const log: Log = {
       id, organizationId, aqueductId, plantId, recordedAt: data.recordedAt, responsibleName: data.responsibleName,
