@@ -54,6 +54,8 @@ export function Dashboard({ scope, suffix }: { scope: Scope; suffix: string }) {
       {identity && <p>Consulta registros guardados en este espacio y cambios descargados del servidor.</p>}
       {logs ? <RecordList logs={logs.slice(0, 5)} suffix={suffix} empty="Esta planta aún no tiene registros." /> : <p role="status">Cargando registros…</p>}
     </section>
+    <section className="card"><div className="section-header"><h2>Documentos</h2>
+      <Link to={path('/documentos') + suffix}>Consultar documentos</Link></div></section>
     <section className="card"><h2>Disponibilidad</h2><p>{online ? 'El navegador indica conexión' : 'Sin conexión'}. <OfflineText />.</p></section>
   </>
 }

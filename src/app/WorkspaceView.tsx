@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ClipboardList, Droplet, FileText, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
-import { NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { ClipboardList, Droplet, Ellipsis, FileText, FolderOpen, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Dashboard, History, Settings } from '../features/Overview'
 import { RecordPage } from '../features/RecordPage'
 import { LogFormPage } from '../features/LogForm'
 import { ConflictPage } from '../features/ConflictPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
+import { DocumentsPage } from '../features/DocumentsPage'
 import { useStatus } from './Status'
 import { useWorkspace, useWorkspacePath } from './WorkspaceContext'
 
@@ -36,14 +37,16 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
   const nav = [
     { path: '/', title: 'Inicio', icon: House }, { path: '/historial', title: 'Historial', icon: ClipboardList },
     { path: '/informes', title: 'Informes', icon: FileText },
-    { path: '/ajustes', title: 'Ajustes', icon: SettingsIcon },
+    { path: '/documentos', title: 'Documentos', icon: FolderOpen, visibility: 'desktop-nav' },
+    { path: '/ajustes', title: 'Ajustes', icon: SettingsIcon, visibility: 'desktop-nav' },
+    { path: '/mas', title: 'Más', icon: Ellipsis, visibility: 'mobile-nav' },
   ]
   return <div className="shell">
     <a className="skip-link button" href="#contenido">Ir al contenido</a>
     <aside className="sidebar">
       <NavLink className="brand" to={workspacePath('/') + suffix}><img width="40" height="40" alt="Ícono provisional de XIE" src="/icons/xie.svg" />XIE</NavLink>
-      <nav aria-label="Navegación principal">{nav.map(({ path, title, icon: Icon }) =>
-        <NavLink key={path} to={workspacePath(path) + suffix} end={path === '/'}><Icon size={19} aria-hidden="true" />{title}</NavLink>,
+      <nav aria-label="Navegación principal">{nav.map(({ path, title, icon: Icon, visibility }) =>
+        <NavLink key={path} className={visibility} to={workspacePath(path) + suffix} end={path === '/'}><Icon size={19} aria-hidden="true" />{title}</NavLink>,
       )}</nav>
     </aside>
     <div className="workspace">
@@ -71,6 +74,11 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
           <Route index element={<Dashboard key={plant.id} scope={scope} suffix={suffix} />} />
           <Route path="historial" element={<History key={plant.id} plantId={plant.id} suffix={suffix} />} />
           <Route path="informes" element={<ReportsPage key={[identity?.userId, organization.id, plant.id].join('/')} scope={scope} />} />
+          <Route path="documentos/:id?" element={<DocumentsPage key={organization.id} />} />
+          <Route path="mas" element={<><h1>Más</h1><div className="actions">
+            <Link className="button-secondary button" to={workspacePath('/documentos') + suffix}><FolderOpen size={19} />Documentos</Link>
+            <Link className="button-secondary button" to={workspacePath('/ajustes') + suffix}><SettingsIcon size={19} />Ajustes</Link>
+          </div></>} />
           <Route path="registro/nuevo" element={<LogFormPage key={plant.id} scope={scope} />} />
           <Route path="registro/:id" element={<RecordPage />} />
           <Route path="registro/:id/corregir" element={<LogFormPage scope={scope} />} />
