@@ -260,11 +260,13 @@ export default function Account() {
         if (user) void signOut()
         else { close(true); navigate('/acceso', { replace: true }) }
       }} />
-    } controls={<div className="actions">
+    } controls={<div className="account-actions">
       <span>{user && online ? 'Sesión en línea · espacio local' : 'Acceso local sin conexión'}</span>
       {warn && <span role="status">El acceso local vence en menos de un día.</span>}
-      <button onClick={() => { close(true); navigate('/acceso', { replace: true }) }}>Bloquear espacio</button>
-      {user && <button onClick={() => void signOut()}>Cerrar sesión</button>}
+      <div className="actions">
+        <button className="button-secondary" onClick={() => { close(true); navigate('/acceso', { replace: true }) }}>Bloquear espacio</button>
+        {user && <button className="button-secondary" onClick={() => void signOut()}>Cerrar sesión</button>}
+      </div>
     </div>} />} /></Routes>
   </WorkspaceContext.Provider>
 
@@ -296,7 +298,7 @@ export default function Account() {
       </fieldset>
     </form>
 
-  return <main>
+  return <main className="access-page">
     <Link to="/">Volver a la demostración</Link>
     <h1>Acceso de organizaciones</h1>
     <p><OfflineText />.</p>
@@ -318,6 +320,7 @@ export default function Account() {
       </label>}
       {selected && !available && !enable && <button disabled={!online || busy} onClick={() => setEnable(true)}>Habilitar acceso sin conexión</button>}
     </section> : supabase ? <form className="card" onSubmit={signIn}>
+      <h2>Inicio de sesión remoto</h2>
       <fieldset disabled={busy || !online}>
         <legend>Credenciales de la organización</legend>
         <div className="fields">

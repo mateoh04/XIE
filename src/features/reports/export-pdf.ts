@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf'
 import { autoTable, type RowInput } from 'jspdf-autotable'
-import { consolidatedReadings, reportNotice, reportStatus, reportTitle, type OperationReport, type PdfMode } from '../../domain/operation-report'
+import { consolidatedReadings, readingGroup, reportNotice, reportStatus, reportTitle, type OperationReport, type PdfMode, type ReportReading } from '../../domain/operation-report'
 import { formatTime } from '../../domain/time'
-import { civilDate, literalText, readingHeading, reportCoverage, reportDate, reportNumber, reportSummary } from './export-details'
+import { civilDate, literalText, reportCoverage, reportDate, reportNumber, reportSummary } from './export-details'
 
 const formatNumber = new Intl.NumberFormat('es-CO', { maximumSignificantDigits: 17 })
 
@@ -13,23 +13,37 @@ export function exportPdf(report: OperationReport, mode: PdfMode = 'summary') {
   doc.setProperties({ title: reportTitle, creator: 'XIE' })
   let next = 30
   const table = (title: string, labels: string[], body: RowInput[]) => {
-    if (next > 163) { doc.addPage(); next = 27 }
     autoTable(doc, {
       startY: next, margin: { top: 27, bottom: 17, left: 12, right: 12 },
       theme: 'grid', showHead: 'everyPage',
       headStyles: { fillColor: '#163F35', textColor: '#ffffff' },
-      styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.5, overflow: 'linebreak', valign: 'top' },
+      alternateRowStyles: { fillColor: '#f0f5f1' },
+      columnStyles: labels[0] === 'Ref.' ? { 0: { cellWidth: 12, halign: 'right' } } : undefined,
+      styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.4, overflow: 'linebreak', valign: 'top' },
       rowPageBreak: 'avoid',
       head: [[{ content: title, colSpan: labels.length }], labels],
       body: body.length ? body : [[{ content: 'Sin datos para esta sección.', colSpan: labels.length }]],
     })
-    next = doc.lastAutoTable.finalY + 6
+    next = doc.lastAutoTable.finalY + 4
   }
   const rows = report.records
   const coverage = reportCoverage(report)
   const summary = reportSummary(report)
   summary[3][1] = civilDate(report.period.from) + ' al ' + civilDate(report.period.to)
   summary[4][1] = reportDate(report.generatedAt)
+  const visibleName = (reading: Omit<ReportReading, 'value'>) => literalText([reading.parameterLabel, reading.unit || 'Sin unidad',
+    'v' + reading.parameterVersion, reading.productName, reading.samplingPoint].filter(Boolean).join(' · '))
+  const related = new Map<string, Set<string>>()
+  for (const reading of [...report.statistics, ...rows.flatMap(row => row.readings)]) {
+    const title = visibleName(reading)
+    if (!related.has(title)) related.set(title, new Set())
+    related.get(title)?.add(readingGroup(reading))
+  }
+  const seriesName = (reading: Omit<ReportReading, 'value'>) => {
+    const title = visibleName(reading)
+    const keys = [...(related.get(title) ?? [])].sort()
+    return keys.length > 1 ? title + ' · Serie ' + (keys.indexOf(readingGroup(reading)) + 1) : title
+  }
   if (mode === 'summary') {
     const entries = new Map(summary)
     table('Resumen y alcance', ['Concepto', 'Detalle'], [
@@ -44,7 +58,8 @@ export function exportPdf(report: OperationReport, mode: PdfMode = 'summary') {
       ['Alcance', String(entries.get('Alcance'))],
     ].map(row => row.map(literalText)))
     const consolidated = consolidatedReadings(rows)
-    const headings = consolidated.columns.map(column => literalText(readingHeading(column)))
+    const headings = consolidated.columns.map(({ reading, occurrence }) =>
+      seriesName(reading) + (occurrence > 1 ? ' · Lectura ' + occurrence : ''))
     const compact = headings.length <= 5 && headings.every(heading => heading.length <= 110)
     table('Bitácora consolidada', ['Ref.', 'Fecha de operación', 'Responsable', 'Estado', ...(compact ? headings : ['Mediciones históricas'])],
       rows.map((row, index) => [
@@ -55,30 +70,31 @@ export function exportPdf(report: OperationReport, mode: PdfMode = 'summary') {
         }) : [[...consolidated.rows[index]].map(([col, value]) => headings[col] + ': ' + formatNumber.format(value)).join('\n')]),
       ]))
     if (coverage.from && coverage.to) {
-      const chartGroups = consolidated.columns.flatMap((column, col) => {
+      const chartGroups = headings.flatMap((title, col) => {
         const points = consolidated.rows.flatMap((row, index) => {
           const value = row.get(col)
           return value === undefined ? [] : [{ index, value }]
         })
-        return points.length < 3 ? [] : [{ column, points }]
+        return points.length < 3 ? [] : [{ title, points }]
       }).slice(0, 3)
-      for (const { column, points } of chartGroups) {
-        if (next > 142) { doc.addPage(); next = 27 }
+      for (const { title, points } of chartGroups) {
         const values = points.map(point => point.value)
         const scale = Math.max(...values.map(Math.abs)) || 1
         const low = Math.min(...values) / scale, high = Math.max(...values) / scale
         doc.setTextColor('#202B30').setFontSize(9)
-        const heading: string[] = doc.splitTextToSize(literalText(readingHeading(column)), 267)
+        const heading: string[] = doc.splitTextToSize(title, 267)
         // Un título extenso permanece completo en las tablas.
         if (heading.length > 2) continue
+        if (next + 37 + heading.length * 4 > 192) { doc.addPage(); next = 27 }
         doc.text(heading, 12, next)
         const top = next + 4 + heading.length * 4
+        doc.setDrawColor('#d7dfd9').line(36, top + 11, 280, top + 11)
         doc.setDrawColor('#557363').line(36, top, 36, top + 22).line(36, top + 22, 280, top + 22)
         doc.text(reportNumber(high * scale), 33, top + 2, { align: 'right' })
         if (low !== high) doc.text(reportNumber(low * scale), 33, top + 22, { align: 'right' })
         doc.setFillColor('#174F68')
         for (const point of points) doc.circle(36 + 244 * point.index / Math.max(rows.length - 1, 1),
-          top + (high === low ? 11 : 22 * (high - point.value / scale) / (high - low)), 1, 'F')
+          top + (high === low ? 11 : 22 * (high - point.value / scale) / (high - low)), 1.25, 'F')
         doc.setFontSize(8).text('Orden de operación (ref. 1 a ' + rows.length + ') · ' + coverage.from + ' a ' + coverage.to, 36, top + 28)
         next = top + 36
       }
@@ -96,9 +112,10 @@ export function exportPdf(report: OperationReport, mode: PdfMode = 'summary') {
       literalText(reading.samplingPoint ?? ''),
     ])))
   }
-  table('Estadísticas descriptivas', ['Parámetro / código', 'Versión', 'Unidad', 'Producto', 'Punto', 'Lecturas', 'Mínimo', 'Máximo', 'Promedio'],
+  table('Estadísticas descriptivas', [mode === 'summary' ? 'Serie histórica' : 'Parámetro / código', 'Versión', 'Unidad', 'Producto', 'Punto', 'Lecturas', 'Mínimo', 'Máximo', 'Promedio'],
     report.statistics.map(group => [
-      literalText(group.parameterLabel + ' / ' + group.parameterCode), String(group.parameterVersion), literalText(group.unit),
+      mode === 'summary' ? seriesName(group) : literalText(group.parameterLabel + ' / ' + group.parameterCode),
+      String(group.parameterVersion), literalText(group.unit),
       literalText(group.productName ?? ''), literalText(group.samplingPoint ?? ''), String(group.count),
       reportNumber(group.minimum), reportNumber(group.maximum), reportNumber(group.average),
     ]))

@@ -3,6 +3,7 @@
   :root {
     --forest:#163f35; --moss:#557363; --water:#174f68; --mist:#a8c3cc; --paper:#f6f4ed; --ink:#202b30;
     --line:#d7dfd9; --muted:#4b6259; --white:#fff;
+    --surface:#fff; --tint:#ecf2ed; --radius:.9rem; --shadow:0 2px 4px #163f350b;
     color:var(--ink); background:var(--paper); font-family:system-ui, sans-serif; line-height:1.5;
   }
   * { box-sizing:border-box }
@@ -14,12 +15,19 @@
   a { color:var(--water); text-underline-offset:.2em }
   :focus-visible { outline:3px solid #227295; outline-offset:3px }
   input,select,textarea,button { font:inherit }
-  input,select,textarea { width:100%; min-height:44px; padding:.55rem .7rem; border:1px solid #879e94; border-radius:.55rem; background:white; color:var(--ink) }
+  input,select,textarea { width:100%; min-width:0; max-width:100%; min-height:44px; padding:.55rem .7rem; border:1px solid #879e94; border-radius:.55rem; background:white; color:var(--ink); font-size:1rem }
+  input:is([type=date],[type=time]) { display:block; appearance:none }
+  input:is([type=date],[type=time])::-webkit-date-and-time-value { min-height:1.45em; text-align:start }
+  input:is([type=checkbox],[type=radio]) { inline-size:1.125rem; block-size:1.125rem; min-height:0; padding:0; margin:0; accent-color:var(--forest); flex:none }
+  label:has(> input:is([type=checkbox],[type=radio])) { display:flex; align-items:center; min-height:44px; gap:.65rem; cursor:pointer }
   textarea { min-height:95px; resize:vertical }
   label { display:grid; gap:.3rem; font-weight:650; font-size:.9rem; min-width:0 }
   button,.button { display:inline-flex; align-items:center; gap:.45rem; justify-content:center; min-height:44px; border:0; border-radius:.65rem; padding:.55rem 1rem; background:var(--forest); color:white; font-weight:680; text-decoration:none; cursor:pointer }
   button:disabled { opacity:.65; cursor:wait }
-  fieldset { min-width:0 }
+  fieldset { min-width:0; max-width:100% }
+  fieldset:not(.card) { margin-inline:0; padding:.85rem; border:1px solid var(--line); border-radius:var(--radius) }
+  fieldset:not(.card) > * + * { margin-top:.65rem }
+  button:disabled { cursor:not-allowed }
 }
 @layer layout {
   .shell { min-height:100vh }
@@ -30,33 +38,50 @@
   nav a { display:flex; gap:.35rem; align-items:center; justify-content:center; min-height:44px; padding:.4rem; border-radius:.55rem; color:white; font-size:.85rem; text-decoration:none }
   nav a.active, nav a:hover { background:#326456 }
   .workspace { min-width:0 }
-  .topbar { display:flex; gap:.6rem; justify-content:space-between; align-items:center; background:white; padding:.75rem clamp(.8rem,4vw,2.5rem); border-bottom:1px solid var(--line) }
-  main { max-width:1200px; margin:auto; padding:1rem clamp(.8rem,4vw,2.5rem) }
+  .topbar { display:flex; flex-wrap:wrap; gap:.25rem .75rem; justify-content:space-between; align-items:center; background:var(--surface); padding:max(.4rem, env(safe-area-inset-top)) clamp(.8rem,4vw,2.5rem) .4rem; border-bottom:1px solid var(--line) }
+  .topbar-context { display:flex; gap:.55rem; align-items:center; min-width:0; flex-wrap:wrap }
+  .mobile-brand { color:var(--forest) }
+  .topbar > a { min-height:44px; display:inline-flex; align-items:center; font-size:.85rem }
+  .account-actions { display:flex; align-items:center; gap:.15rem .7rem; flex-wrap:wrap; font-size:.82rem }
+  .account-actions .actions { gap:.35rem }
+  main { max-width:1200px; margin:auto; padding:1rem max(clamp(.8rem,4vw,2.5rem), env(safe-area-inset-right)) 1rem max(clamp(.8rem,4vw,2.5rem), env(safe-area-inset-left)) }
   main > * + *, form > * + * { margin-top:1rem }
-  .context,.fields,.stats,.values { display:grid; gap:.75rem }
-  .context { padding:.9rem; border:1px solid var(--line); background:#ecf1ec; border-radius:.8rem; align-items:center }
+  .context,.fields,.stats,.values { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem }
+  .context { grid-template-columns:repeat(2,minmax(0,1fr)); padding:.65rem .8rem; border:1px solid var(--line); background:var(--tint); border-radius:var(--radius); align-items:center }
+  .context-organization { grid-column:1/-1 }
+  .context label select { text-overflow:ellipsis }
   .context div { display:grid; gap:.15rem; overflow-wrap:anywhere }
   .context div span { font-size:.85rem; color:var(--muted) }
   footer,.connection,.section-header,.actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap }
   .section-header { justify-content:space-between }
   .section-header :is(h1,h2) { margin:0 }
   footer { color:var(--muted); font-size:.85rem; padding:.65rem 0 }
-  @media(max-width:480px) {
-    .sidebar { flex-wrap:wrap }
-    .sidebar nav { display:grid; flex:1 1 100%; grid-template-columns:repeat(4,minmax(0,1fr)) }
-    .sidebar nav a { gap:.2rem; padding:.35rem .15rem; flex-direction:column }
+  @media(max-width:859.98px) {
+    .shell { padding-bottom:calc(4.75rem + env(safe-area-inset-bottom)) }
+    .sidebar { position:fixed; inset:auto 0 0; z-index:5; display:block; padding:.25rem max(.4rem, env(safe-area-inset-right)) calc(.35rem + env(safe-area-inset-bottom)) max(.4rem, env(safe-area-inset-left)); box-shadow:0 -2px 10px #163f3526 }
+    .sidebar .brand { display:none }
+    .sidebar nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+    .sidebar nav a { gap:.15rem; padding:.28rem .1rem; flex-direction:column; font-size:.75rem; text-align:center }
+    .account-actions { width:100% }
+    html { scroll-padding-bottom:calc(5rem + env(safe-area-inset-bottom)) }
+  }
+  @media(max-width:519.98px) {
+    .stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem }
+    .stats > :last-child { grid-column:1/-1; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.65rem }
   }
   @media(min-width:520px) {
     .fields,.values { grid-template-columns:repeat(2,minmax(0,1fr)) }
     .stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
   }
   @media(min-width:860px) {
+    .mobile-brand { display:none }
     .shell { display:grid; grid-template-columns:208px minmax(0,1fr) }
     .sidebar { height:100vh; align-items:stretch; justify-content:flex-start; flex-direction:column; gap:2rem; padding:1.25rem .9rem }
     .sidebar nav { flex-direction:column }
     .sidebar nav a { justify-content:flex-start; gap:.7rem; font-size:1rem; padding:.55rem .75rem }
     .brand img { width:44px; height:44px }
     .context { grid-template-columns:1.15fr 1fr 1fr }
+    .context-organization { grid-column:auto }
     .filters { grid-template-columns:2fr 1fr 1fr }
   }
 }
@@ -69,7 +94,27 @@
   .hero { background:linear-gradient(115deg,#163f35,#174f68); color:white; padding:clamp(1.25rem,4vw,2.1rem); border-radius:1rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap }
   .hero p { color:#d0e3dc; font-weight:650; font-size:.9rem }
   .hero .button { background:white; color:var(--forest) }
-  .card { border:1px solid var(--line); border-radius:.9rem; background:white; padding:clamp(.85rem,2.5vw,1.3rem); margin-inline:0 }
+  .hero > div { min-width:0 }
+  .hero h1 { margin-bottom:.4rem }
+  .card { min-width:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:clamp(.85rem,2.5vw,1.3rem); margin-inline:0; box-shadow:var(--shadow); overflow-wrap:anywhere }
+  .button-secondary { color:var(--forest); background:var(--tint); padding-inline:.7rem }
+  .access-page { max-width:41rem; padding-block-start:max(1rem,env(safe-area-inset-top)); padding-block-end:max(1rem,env(safe-area-inset-bottom)) }
+  .skip-link { position:fixed; inset:0 auto auto 1rem; z-index:10; transform:translateY(-140%) }
+  .skip-link:focus-visible { top:max(.75rem,env(safe-area-inset-top)); transform:none }
+  .access-page label + button { margin-top:.85rem }
+  .sync-status { display:grid; gap:.4rem; padding:.75rem .9rem; border:1px solid var(--line); background:var(--surface); border-radius:var(--radius); font-size:.87rem }
+  .sync-status p { margin:0 }
+  .sync-status button { justify-self:start }
+  .sync-status details { padding:.1rem 0 0 }
+  .sync-status summary { min-height:44px; align-content:center }
+  .parameter-list { list-style:none; padding:0; margin:.8rem 0 }
+  .parameter-list li { border-top:1px solid var(--line); padding:.65rem 0; display:grid; gap:.2rem }
+  .parameter-list small { color:var(--muted) }
+  .comparison { border-inline-start:4px solid var(--water) }
+  .comparison dl { margin:0 }
+  .comparison dd { margin:0; overflow-wrap:anywhere }
+  .comparison dl > div { border-top:1px solid var(--line); padding:.6rem 0 }
+  .comparison .fields > div { padding:.65rem; background:var(--tint); border-radius:.55rem }
   .stats .card { display:grid; gap:.28rem; color:var(--forest); text-decoration:none }
   .stats .card strong { font-size:1.65rem; line-height:1.2 }
   .stats .card span { font-size:.88rem }
@@ -77,14 +122,19 @@
   .record-list a { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.6rem .2rem; min-height:52px; text-decoration:none; border-top:1px solid var(--line) }
   .record-list a:hover { background:#f2f6f3 }
   .record-list a span { display:block; color:var(--muted); font-size:.88rem }
+  .record-list a > * { min-width:0; overflow-wrap:anywhere }
+  .record-list svg, .connection svg { flex:none }
   .empty { padding:.65rem 0; color:var(--muted) }
   legend { padding:0 .4rem; font-weight:750; color:var(--forest) }
   .reading { display:grid; align-content:start; gap:.65rem }
   .values { margin:0 0 1rem }
   .values dt { font-size:.88rem; color:var(--muted) }
   .values dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
+  .values > div { min-width:0; padding:.55rem .65rem; background:var(--tint); border-radius:.55rem }
+  .values > div > dd { font-weight:550 }
+  :is(.report-filters,.access-page) .actions { gap:.45rem }
   details { border-top:1px solid var(--line); padding:.65rem 0 }
   summary { cursor:pointer; font-weight:650; padding:.25rem 0 }
   .update,.error { background:#fff1d0; color:#553900; padding:.8rem; border-radius:.5rem }
-  .update button { margin-inline-start:.75rem }
+  .update button { margin:.35rem 0 0 }
 }

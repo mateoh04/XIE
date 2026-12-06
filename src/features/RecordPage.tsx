@@ -32,7 +32,18 @@ export function ConflictHistory({ archive }: { archive: ConflictArchive[] }) {
       <p>{item.reason}</p>
       <h3>Intención local archivada</h3><RecordValues {...item.conflict.local} />
       <p>{item.supersededIds.length} operaciones sustituidas.</p>
-      {item.draft && <p>Se conservó el borrador anterior.</p>}
+      {item.conflict.revisions.map(revision => <details key={revision.id}>
+        <summary>Revisión archivada {revision.version} · {revision.reason}</summary>
+        <RecordValues {...revision.snapshot} />
+      </details>)}
+      {item.draft && <details>
+        <summary>Ver borrador anterior</summary>
+        <p>{item.draft.input.date} · {item.draft.input.time} · {item.draft.input.responsibleName}</p>
+        <p>{item.draft.reason}</p><p>{item.draft.input.maintenanceDescription}</p><p>{item.draft.input.notes}</p>
+        <ul>{Object.entries(item.draft.input.readings).map(([id, reading]) =>
+          <li key={id}>{item.conflict.local.measurements.find(value => value.parameterId === id)?.parameterLabel ?? id}
+            {' · '}{reading.value} {reading.productName}</li>)}</ul>
+      </details>}
     </details>)}
   </section>
 }

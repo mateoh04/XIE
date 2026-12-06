@@ -13,10 +13,11 @@ type DisplayParameter = Pick<Parameter, 'id' | 'label' | 'unit' | 'active' | 're
 
 function Parameters({ items }: { items: DisplayParameter[] }) {
   if (!items.length) return <p>No hay parámetros configurados.</p>
-  return <ul>{[...items].sort((a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id)).map(item =>
-    <li key={item.id}><strong>{item.label}</strong> · {item.unit || 'Sin unidad'} · {item.active ? 'Activo' : 'Inactivo'} ·
-      {' '}{item.required ? 'Obligatorio' : 'Opcional'} · Orden {item.displayOrder}
-      {item.productName && <> · Producto sugerido: {item.productName}</>}</li>)}</ul>
+  return <ul className="parameter-list">{[...items].sort((a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id)).map(item =>
+    <li key={item.id}><strong>{item.label}</strong>
+      <span>{item.unit || 'Sin unidad'} · <span className={item.active ? 'badge' : undefined}>{item.active ? 'Activo' : 'Inactivo'}</span></span>
+      <small>{item.required ? 'Obligatorio' : 'Opcional'} · Orden {item.displayOrder}
+        {item.productName && <> · Producto sugerido: {item.productName}</>}</small></li>)}</ul>
 }
 
 export function PlantConfiguration({ plant }: { plant: Plant }) {

@@ -10,6 +10,14 @@ import type { ResolutionStrategy } from '../infrastructure/sync-state'
 import { ActiveVault } from '../infrastructure/vault'
 import { ConflictHistory, RecordValues } from './RecordPage'
 import { isConfigurationReview, recoverConfiguration, recoveryKey, type RecoveryDecision } from '../infrastructure/configuration-recovery'
+import { formatPreciseTime, sameOperationalInstant } from '../domain/time'
+import type { Measurement } from '../domain/models'
+
+function readingText(reading?: Measurement) {
+  if (!reading) return 'Sin medición'
+  return [reading.value.toLocaleString('es-CO', { maximumSignificantDigits: 21, useGrouping: false }) +
+    (reading.unit ? ' ' + reading.unit : ' (sin unidad)'), reading.productName, reading.samplingPoint].filter(Boolean).join(' · ')
+}
 
 export function ConflictPage() {
   const workspace = useWorkspace()
@@ -42,19 +50,22 @@ export function ConflictPage() {
   const { review, remote, parameters } = compared
   const returnPath = path('/registro/' + id) + '?planta=' + review.local.log.plantId
   const local = review.local
-  const differs = remote && [
-    ['Fecha y hora', local.log.recordedAt, remote.log.recordedAt],
+  const differs = remote ? [
+    ...(!sameOperationalInstant(local.log.recordedAt, remote.log.recordedAt)
+      ? [['Fecha y hora', formatPreciseTime(local.log.recordedAt), formatPreciseTime(remote.log.recordedAt)]] : []),
     ['Responsable', local.log.responsibleName, remote.log.responsibleName],
     ['Mantenimiento', local.log.maintenanceDescription, remote.log.maintenanceDescription],
     ['Observaciones', local.log.notes, remote.log.notes],
-  ].filter(([, a, b]) => a !== b).map(([label]) => label)
-  const changedReadings = new Set([...local.measurements, ...(remote?.measurements ?? [])]
-    .filter(item => {
-      const a = local.measurements.find(reading => reading.parameterId === item.parameterId)
-      const b = remote?.measurements.find(reading => reading.parameterId === item.parameterId)
-      return !a || !b || a.value !== b.value || a.unit !== b.unit || a.parameterVersion !== b.parameterVersion ||
-        a.productName !== b.productName || a.samplingPoint !== b.samplingPoint || a.parameterLabel !== b.parameterLabel
-    }).map(item => item.parameterLabel))
+  ].filter(([label, a, b]) => label === 'Fecha y hora' || a !== b) : []
+  const changedReadings = remote ? [...new Set([...local.measurements, ...remote.measurements].map(item => item.parameterId))]
+    .flatMap(id => {
+      const a = local.measurements.find(reading => reading.parameterId === id)
+      const b = remote.measurements.find(reading => reading.parameterId === id)
+      if (a && b && a.value === b.value && a.unit === b.unit && a.parameterVersion === b.parameterVersion &&
+          a.productName === b.productName && a.samplingPoint === b.samplingPoint && a.parameterLabel === b.parameterLabel) return []
+      const describe = (item?: Measurement) => item ? item.parameterLabel + ' · ' + readingText(item) + ' · v' + item.parameterVersion : readingText()
+      return [{ id, label: a?.parameterLabel ?? b?.parameterLabel, a: describe(a), b: describe(b) }]
+    }) : []
   const supported = isVersionConflict(review) && remote
   const recovery = isConfigurationReview(review) && compared.version !== undefined
   const signature = parameterSignature(parameters)
@@ -66,6 +77,10 @@ export function ConflictPage() {
     return item && item.parameterLabel === parameter.label && item.parameterVersion === parameter.version &&
       item.unit === parameter.unit ? [[parameter.id, initialRecovery.readings[parameter.id]]] : []
   }))
+  const incompatible = isConfigurationReview(review) ? local.measurements.filter(item =>
+    !(item.parameterId in initialRecovery.readings)) : []
+  const missing = recovery ? parameters.filter(parameter => parameter.required &&
+    !local.measurements.some(item => item.parameterId === parameter.id)) : []
   const explanation = review.code === 'not_found' ? 'El registro base no está disponible en el servidor.'
     : review.type === 'configuration_conflict' ? 'El catálogo cambió. Se conservaron las mediciones y sus unidades originales.'
     : review.type === 'authorization_error' ? 'El servidor rechazó la autorización. Comprueba la membresía de este espacio.'
@@ -131,13 +146,33 @@ export function ConflictPage() {
   return <>
     <Link to={returnPath}>Volver al registro</Link>
     <h1>Resolver conflicto</h1>
+    {(remote || incompatible.length > 0 || missing.length > 0) && <section className="card comparison">
+      <h2>Diferencias para revisar</h2>
+      <dl className="parameter-list">
+        {incompatible.map(item => {
+          const current = parameters.find(parameter => parameter.id === item.parameterId)
+          return <div key={'configuration:' + item.parameterId}>
+            <dt><strong>{item.parameterLabel}</strong></dt>
+            <dd>Medición original: {readingText(item)}</dd>
+            <dd>Configuración vigente: {current ? current.label + ' · ' + (current.unit || 'Sin unidad') : 'Parámetro inactivo o no disponible'}</dd>
+          </div>
+        })}
+        {missing.map(parameter => <div key={'required:' + parameter.id}>
+          <dt><strong>{parameter.label}</strong></dt><dd>Falta una medición obligatoria · {parameter.unit || 'Sin unidad'}</dd>
+        </div>)}
+        {[...differs.map(([label, a, b]) => ({ id: label, label, a, b })), ...changedReadings].map(item =>
+          <div key={item.id}><dt><strong>{item.label}</strong></dt><dd>Tu registro: {item.a || 'Sin dato'}</dd>
+            <dd>Servidor: {item.b || 'Sin dato'}</dd></div>)}
+      </dl>
+      {!differs.length && !changedReadings.length && !incompatible.length && !missing.length && <p>Sin diferencias en los valores.</p>}
+    </section>}
+    <details className="card"><summary>Ver registros completos y mediciones compatibles</summary>
     <div className="fields">
       <section className="card"><h2>Tu registro</h2><RecordValues {...local} /></section>
       {remote && <section className="card"><h2>Versión del servidor</h2>
         <p>Versión {remote.log.version}</p><RecordValues {...remote} />
       </section>}
-    </div>
-    {remote && <p><strong>Diferencias:</strong> {[...(differs ?? []), ...changedReadings].join(', ') || 'Sin diferencias en los valores'}</p>}
+    </div></details>
     {!supported && !recovery && <p role="status">{explanation}
       Los valores y los pendientes siguen guardados. Sincroniza para actualizar la comparación.</p>}
     {supported && <ResolutionForm key={supported.log.version + ':' + review.detectedAt + ':' + parameterSignature(parameters)} initial={resolutionInput(supported)}
