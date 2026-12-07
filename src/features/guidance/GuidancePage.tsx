@@ -103,6 +103,7 @@ function ProcedureDetail({ procedure }: { procedure: Procedure }) {
   const path = useWorkspacePath()
   const { scope } = useWorkspace()
   const { online } = useStatus()
+  const [checkedSteps, setCheckedSteps] = useState<number[]>([])
   const category = procedure.xieIntegration.documentCategory
   return <>
     <section className="card">
@@ -119,7 +120,10 @@ function ProcedureDetail({ procedure }: { procedure: Procedure }) {
       <h2>Pasos de preparación</h2>
       <p>La lista es temporal y sirve para organizar la preparación.</p>
       <ol>{procedure.steps.map((step, index) => <li key={index}>
-        <label><input type="checkbox" />{step}</label>
+        <label><input type="checkbox" autoComplete="off" checked={checkedSteps.includes(index)} onChange={event => {
+          const checked = event.target.checked
+          setCheckedSteps(previous => checked ? [...previous, index] : previous.filter(item => item !== index))
+        }} />{step}</label>
       </li>)}</ol>
     </section>
     <section className="card">

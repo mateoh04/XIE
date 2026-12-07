@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readdir, readFile } from 'node:fs/promises'
-import research from '../../docs/research/task-009/procedures.json'
 import ExcelJS from 'exceljs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -241,7 +240,12 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
 test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request, browser, baseURL }) => {
   const assets = await readdir('dist/assets')
   const scripts = (await Promise.all(assets.filter(file => file.endsWith('.js')).map(file => readFile('dist/assets/' + file, 'utf8')))).join('\n')
-  for (const draft of research.procedures.filter(item => item.publicationStatus === 'draft')) expect(scripts).not.toContain(draft.id)
+  const research = JSON.parse(await readFile('docs/research/task-009/procedures.json', 'utf8')) as {
+    procedures: { id: string; publicationStatus: string }[]
+  }
+  for (const draft of research.procedures.filter(item => item.publicationStatus === 'draft')) {
+    expect(scripts.includes(draft.id), draft.id).toBe(false)
+  }
   const manifest = await request.get('/manifest.webmanifest')
   expect(manifest.ok()).toBe(true)
   expect(await manifest.json()).toMatchObject({ name: 'XIE', display: 'standalone', start_url: '/' })
