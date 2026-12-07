@@ -1,0 +1,1377 @@
+{
+  "schemaVersion": "2.0.0",
+  "project": "XIE - TASK-009",
+  "verificationCutoffDate": "2026-12-06",
+  "allowedDocumentCategories": [
+    "control",
+    "ambiental",
+    "calidad",
+    "distrital",
+    "interna",
+    "informes"
+  ],
+  "calendarPolicy": {
+    "canCalculateAutomatically": false,
+    "requiresUserConfirmation": true,
+    "note": "XIE no calculará automáticamente fechas normativas en esta versión. Toda fecha sugerida o referencial debe ser confirmada manualmente por el gestor."
+  },
+  "procedures": [
+    {
+      "id": "proc-clasificacion-alternativa-gestion",
+      "name": "Identificar la modalidad de gestión",
+      "simpleExplanation": "Distingue prestación de servicios públicos de aprovisionamiento comunitario. Los regímenes son diferentes.",
+      "competentEntity": "Organización; orientación de SDHT/MVCT y SSPD según el caso",
+      "applicabilityConditions": [
+        "Gestión comunitaria del agua"
+      ],
+      "exceptions": [
+        "El aprovisionamiento no queda sometido al régimen de servicios públicos indicado en el artículo citado."
+      ],
+      "requirements": [
+        "Identificar cómo opera la organización."
+      ],
+      "steps": [
+        "Revisar estatutos y características del sistema.",
+        "Consultar la entidad competente si existe duda."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Notas del diagnóstico",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Al cambiar las condiciones; revisión interna.",
+      "articleAndPage": "Art. 2.3.8.2.2",
+      "limitations": [
+        "XIE no determina el régimen ni excluye otras guías."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Notas del diagnóstico"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-estatutos-sistema-aprovisionamiento",
+      "name": "Revisar las reglas del aprovisionamiento",
+      "simpleExplanation": "Los sistemas de aprovisionamiento pueden definir acuerdos comunitarios dentro del marco legal aplicable.",
+      "competentEntity": "Organización comunitaria",
+      "applicabilityConditions": [
+        "Sistema de aprovisionamiento confirmado"
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar forma organizativa."
+      ],
+      "steps": [
+        "Revisar participación, financiación, comunicación y derechos.",
+        "Documentar acuerdos según el régimen propio."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Estatutos o acuerdos vigentes",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Cuando sea necesario.",
+      "articleAndPage": "Art. 2.3.8.2.2 numeral 2",
+      "limitations": [
+        "No equivale a un trámite de personería ni a un modelo estatutario oficial."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Estatutos o acuerdos vigentes"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-acreditacion-requisitos-apoyo-gc",
+      "name": "Acreditación de existencia, carácter comunitario y registro para acceder a instrumentos de apoyo y fortalecimiento",
+      "simpleExplanation": "Es la carpeta base de documentos habilitantes que necesita cualquier gestor comunitario para postularse a subsidios, asistencia técnica, financiación de obras, proyectos de mínima cuantía o mecanismos de apoyo del Estado.",
+      "competentEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT), entidades territoriales y demás entidades que administren instrumentos de apoyo a la GCASB",
+      "applicabilityConditions": [
+        "Aplica a todos los Gestores Comunitarios que deseen acceder a los instrumentos de apoyo y fortalecimiento previstos en el Capítulo 3 del Título 8 del Decreto 1077 de 2015 (subrogado por Decreto 0960 de 2025)."
+      ],
+      "exceptions": [
+        "Los sistemas de aprovisionamiento acreditan su registro en el SINAS y no se les exige inscripción en el RUPS; las formas organizativas sin personería jurídica pueden acreditar existencia con el documento equivalente que corresponda según la normativa aplicable."
+      ],
+      "requirements": [
+        "1. Acreditar existencia y representación legal (certificado de Cámara de Comercio, entidad competente o documento equivalente que acredite la forma organizativa y representación).",
+        "2. Acreditar el carácter comunitario (constitución sin ánimo de lucro, estatutos o reglas con principios democráticos y finalidad de beneficio comunitario).",
+        "3. Estar registrado en el SINAS o en el RUPS, según corresponda a la modalidad de gestión y al instrumento solicitado."
+      ],
+      "steps": [
+        "Verificar vigencia del certificado de existencia y representación legal o documento organizativo equivalente.",
+        "Compilar los estatutos o reglas comunitarias vigentes que evidencien la ausencia de ánimo de lucro y gobierno democrático.",
+        "Verificar inscripción activa en el SINAS y, si presta servicio público domiciliario, en el RUPS.",
+        "Consolidar el expediente en XIE para reutilizarlo en convocatorias y solicitudes de apoyo."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Certificado de existencia y representación legal o documento organizativo equivalente",
+          "type": "soporte_legal",
+          "downloadUrl": null,
+          "status": "Expedido por Cámara de Comercio o entidad competente de inspección/personería"
+        },
+        {
+          "name": "Estatutos o reglas comunitarias vigentes",
+          "type": "documento_interno",
+          "downloadUrl": null,
+          "status": "Documento propio del gestor"
+        },
+        {
+          "name": "Constancia de registro en SINAS y/o RUPS según corresponda",
+          "type": "constancia_registro",
+          "downloadUrl": null,
+          "status": "Generada en plataforma SINAS (MVCT) o RUPS (SSPD)"
+        }
+      ],
+      "periodicity": "A demanda al postularse a instrumentos de apoyo (sujeto a renovación periódica de certificados de existencia y actualizaciones de RUPS/SINAS).",
+      "articleAndPage": "Decreto 0960 de 2025, art. 2.3.8.3.1 (pp. 14-15).",
+      "limitations": [
+        "Cada instrumento específico (ej. subsidio comunitario, mínima cuantía, mecanismo especial de apoyo) exige requisitos adicionales definidos en resoluciones reglamentarias particulares.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas.",
+        "Art. 2.3.8.3.1 indica actividades GCASB en estatutos y reporte al MVCT, con excepción para territorios y resguardos indígenas. No asumir otros requisitos universales."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Certificado de existencia y representación legal",
+          "Estatutos vigentes",
+          "Soporte de registro RUPS o SINAS"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Verificación periódica de vigencia documental confirmada por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "pp. 14-15",
+      "priority": "critical",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-rups-inscripcion-actualizacion",
+      "name": "Consultar inscripción y actualización RUPS",
+      "simpleExplanation": "El portal SUI orienta sobre inscripción, actualización y cancelación del registro de prestadores.",
+      "competentEntity": "SSPD",
+      "applicabilityConditions": [
+        "Prestador de servicio público; confirmar régimen y requerimientos actuales."
+      ],
+      "exceptions": [
+        "No asignar RUPS a sistemas de aprovisionamiento únicamente por ser acueductos."
+      ],
+      "requirements": [
+        "Consultar requisitos vigentes según el tipo de organización."
+      ],
+      "steps": [
+        "Entrar al portal SUI.",
+        "Consultar la opción RUPS y la lista de soportes.",
+        "Conservar constancia de la gestión."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Constancia RUPS",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes del trámite",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Consultar actualización anual y novedades; confirmar plazo vigente.",
+      "articleAndPage": "Decreto 0960 art. 2.3.8.2.2 y 2.3.8.2.9; portal SUI, referencia Res. 20181000120515 art. 4",
+      "limitations": [
+        "No se verificó integralmente el acto de 2018 ni sus anexos. Esta guía es de consulta, no una lista exhaustiva de requisitos."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Constancia RUPS",
+          "Soportes del trámite"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-sui-rups-orientacion",
+        "src-sui-rups-preguntas"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "institutional_procedure"
+    },
+    {
+      "id": "proc-plan-gestion-cumplimiento-diferencial",
+      "name": "Preparar un Plan de Gestión diferencial",
+      "simpleExplanation": "El prestador comunitario puede optar por un avance gradual cuando no alcance los estándares de calidad, continuidad o medición.",
+      "competentEntity": "Organización, alcaldía y SSPD",
+      "applicabilityConditions": [
+        "Prestador comunitario con estándares por mejorar; decisión de adoptar el plan."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Diagnóstico inicial, acciones, metas y recursos."
+      ],
+      "steps": [
+        "Identificar brechas y recursos controlables o externos.",
+        "Priorizar calidad; atender continuidad y mínimo vital según corresponda.",
+        "Incorporar el plan al contrato e informar a asociados y beneficiarios dentro de 15 días hábiles de adoptarlo.",
+        "Remitir copia a alcaldía y SSPD."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Plan",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes de comunicación",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Radicados",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Por adopción y seguimiento; sin duración fija inferida.",
+      "articleAndPage": "Art. 2.3.8.2.7",
+      "limitations": [
+        "No se sustentaron 12 años ni prórroga de 6; confirmar canal y reglas complementarias."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Plan",
+          "Soportes de comunicación",
+          "Radicados"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-tratamiento-intradomiciliario-calidad",
+      "name": "Gestión transitoria de calidad intradomiciliaria y medidas de mínimo vital durante ejecución del Plan de Gestión",
+      "simpleExplanation": "Mientras tu acueducto ejecuta un Plan de Gestión para mejorar progresivamente la calidad del agua o la continuidad, puedes entregar a las familias insumos para tratamiento en el hogar con orientaciones técnicas, y coordinar con la alcaldía medios alternos si la disponibilidad hídrica impide garantizar el mínimo vital.",
+      "competentEntity": "Gestor Comunitario en articulación con la entidad territorial (alcaldía/distrito) y autoridad sanitaria",
+      "applicabilityConditions": [
+        "Aplica a Gestores Comunitarios que operen bajo un Plan de Gestión (art. 2.3.8.2.4) en el que los estándares de calidad del agua y/o continuidad se encuentren en cumplimiento diferencial y progresivo."
+      ],
+      "exceptions": [
+        "No exime de priorizar acciones progresivas para alcanzar la mejora en la calidad del agua durante toda la ejecución del Plan de Gestión."
+      ],
+      "requirements": [
+        "Plan de Gestión que identifique el incumplimiento transitorio de calidad y/o continuidad.",
+        "Registro de entrega de insumos de tratamiento intradomiciliario y orientaciones técnicas brindadas a los beneficiarios (cuando el estándar en mejora sea calidad).",
+        "Coordinación documentada con la entidad territorial para asegurar el volumen faltante del mínimo vital mediante medios alternos (cuando por disponibilidad hídrica no sea posible asegurar continuidad mínima)."
+      ],
+      "steps": [
+        "Identificar las viviendas beneficiarias que requieren apoyo transitorio en calidad o continuidad.",
+        "Suministrar los insumos de tratamiento intradomiciliario definidos en el Plan de Gestión junto con orientaciones técnicas claras a los hogares.",
+        "En caso de déficit hídrico que afecte continuidad, oficiar y coordinar con la entidad territorial la entrega del volumen faltante del mínimo vital por medios alternos.",
+        "Archivar planillas de entrega, material pedagógico y oficios de coordinación como soporte de gestión preventiva."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Registro de entrega de insumos y orientaciones técnicas a beneficiarios",
+          "type": "documento_interno",
+          "downloadUrl": null,
+          "status": "Documento operativo del gestor"
+        },
+        {
+          "name": "Oficios o actas de coordinación con la entidad territorial",
+          "type": "soporte_gestion",
+          "downloadUrl": null,
+          "status": "Documento operativo del gestor"
+        }
+      ],
+      "periodicity": "Continua durante la vigencia del Plan de Gestión mientras persista el cumplimiento progresivo del estándar correspondiente.",
+      "articleAndPage": "Decreto 0960 de 2025, art. 2.3.8.2.4 numerales 3 y 4 (pp. 9-10).",
+      "limitations": [
+        "Los protocolos sanitarios específicos de vigilancia de calidad del agua (Decreto 1575 de 2007 y Resolución 2115 de 2007) no fueron consultados en los adjuntos y requieren verificación separada.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas.",
+        "Referencia correcta del Plan de Gestión: art. 2.3.8.2.7 numerales 3 y 4; no publicar instrucciones sanitarias sin revisión."
+      ],
+      "xieIntegration": {
+        "documentCategory": "calidad",
+        "suggestedArtifacts": [
+          "Planillas de entrega de insumos intradomiciliarios",
+          "Guías de orientación a usuarios",
+          "Oficios de coordinación de mínimo vital con entidad territorial"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Jornadas periódicas de entrega u orientación confirmadas por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "pp. 9-10",
+      "priority": "high",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-rurh-caudal-menor-1lps",
+      "name": "Consultar excepción de concesión por caudal bajo",
+      "simpleExplanation": "Existe una excepción condicionada para caudales requeridos inferiores a 1 L/s; se mantiene el registro hídrico.",
+      "competentEntity": "Autoridad ambiental competente",
+      "applicabilityConditions": [
+        "Caudal requerido inferior a 1 L/s.",
+        "Uso exclusivo para consumo humano urbano o subsistencia de la familia rural.",
+        "Fuente no declarada en agotamiento ni en proceso de reglamentación."
+      ],
+      "exceptions": [
+        "No asumir que una captación comunitaria cumple estas condiciones."
+      ],
+      "requirements": [
+        "Datos de fuente, caudal requerido y uso."
+      ],
+      "steps": [
+        "Consultar si cumple todas las condiciones.",
+        "Solicitar orientación sobre inscripción en RURH."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Soporte técnico",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Constancia de RURH",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según trámite y cambios del sistema.",
+      "articleAndPage": "Art. 2.3.8.2.6; Ley 2294 art. 274 num. 4",
+      "limitations": [
+        "No se verificaron formulario ni costos locales."
+      ],
+      "xieIntegration": {
+        "documentCategory": "ambiental",
+        "suggestedArtifacts": [
+          "Soporte técnico",
+          "Constancia de RURH"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-ley-2294-2023"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-concesion-aguas-diferencial-1-a-4lps",
+      "name": "Consultar concesión con requisitos diferenciales",
+      "simpleExplanation": "Para uso doméstico entre 1 y 4 L/s no se exige presentar previamente PUEAA ni autorización sanitaria para otorgar concesión.",
+      "competentEntity": "Autoridad ambiental y sanitaria",
+      "applicabilityConditions": [
+        "Comunidad organizada con uso doméstico y caudal requerido entre 1 y 4 L/s."
+      ],
+      "exceptions": [
+        "No es una dispensa general de protección sanitaria o ambiental."
+      ],
+      "requirements": [
+        "Verificar caudal y uso con la autoridad."
+      ],
+      "steps": [
+        "Solicitar lista vigente de requisitos de concesión.",
+        "Confirmar obligaciones y plazos del acto individual."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Solicitud",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Resolución de concesión",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según acto administrativo.",
+      "articleAndPage": "Art. 2.3.8.2.6; Ley 2294 art. 274 num. 4",
+      "limitations": [
+        "No se encontró plazo de cinco años en estas disposiciones; no inferirlo."
+      ],
+      "xieIntegration": {
+        "documentCategory": "ambiental",
+        "suggestedArtifacts": [
+          "Solicitud",
+          "Resolución de concesión"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-ley-2294-2023"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-concesion-aguas-mayor-4lps",
+      "name": "Trámite de concesión de aguas, PUEAA y autorización sanitaria en régimen general (caudal > 4,0 L/s)",
+      "simpleExplanation": "Si tu acueducto capta más de 4,0 litros por segundo, debe tramitar concesión de aguas, PUEAA y autorización sanitaria conforme a las reglas generales ambientales y sanitarias, pero conserva la gratuidad de los trámites ambientales y la priorización por ser comunidad organizada.",
+      "competentEntity": "Autoridad Ambiental competente y Autoridad Sanitaria competente",
+      "applicabilityConditions": [
+        "Gestores Comunitarios / comunidades organizadas que requieran captación de agua con caudales superiores a 4,0 L/s."
+      ],
+      "exceptions": [
+        "No aplica la exención de concesión (< 1,0 L/s) ni el diferimiento automático de 5 años (1,0 a 4,0 L/s).",
+        "Sí conservan la gratuidad de trámites ante la autoridad ambiental y el mandato de priorización y agilización (Decreto 0960 de 2025, art. 2.3.8.2.6 parágrafos 1 y 2)."
+      ],
+      "requirements": [
+        "Cumplir integralmente los requisitos de concesión de aguas, PUEAA y autorización sanitaria establecidos en la normativa ambiental y sanitaria vigente.",
+        "Pendiente: consulta directa del Decreto 1076 de 2015, Resolución 1257 de 2018 y Decreto 1575 de 2007 para detallar la lista exhaustiva de anexos técnicos."
+      ],
+      "steps": [
+        "Confirmar que el caudal requerido supera los 4,0 L/s.",
+        "Preparar el expediente técnico de autorización sanitaria, PUEAA y solicitud de concesión conforme a los lineamientos de la autoridad sanitaria y ambiental territorial.",
+        "Radicar ante las autoridades competentes solicitando aplicación de gratuidad y priorización del art. 2.3.8.2.6 parágrafos 1 y 2 del Decreto 0960 de 2025.",
+        "Archivar actos administrativos y seguimientos en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Formulario Único Nacional (FUN) de Solicitud de Concesión de Aguas Superficiales",
+          "type": "formulario_institucional",
+          "downloadUrl": null,
+          "status": "Pendiente verificar URL oficial descargable vigente en la autoridad ambiental"
+        },
+        {
+          "name": "Autorización sanitaria y PUEAA",
+          "type": "soporte_ambiental_sanitario",
+          "downloadUrl": null,
+          "status": "Pendiente verificar formularios territoriales específicos"
+        }
+      ],
+      "periodicity": "Según vigencia establecida en la resolución de concesión de aguas y en el PUEAA aprobado.",
+      "articleAndPage": "Decreto 0960 de 2025, art. 2.3.8.2.6 numeral 3 y parágrafos 1 y 2 (pp. 11-12).",
+      "limitations": [
+        "Los documentos adjuntos no incluyen el articulado del Decreto 1076 de 2015 ni la normativa sanitaria aplicable; por tanto, los requisitos técnicos específicos quedan marcados como pendientes.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas.",
+        "El artículo citado no contiene numeral 3 ni parágrafos 1 y 2; no afirmar gratuidad ni requisitos de régimen general sin fuente adicional."
+      ],
+      "xieIntegration": {
+        "documentCategory": "ambiental",
+        "suggestedArtifacts": [
+          "Resolución de concesión de aguas",
+          "PUEAA aprobado e informes de avance",
+          "Autorización sanitaria"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Fechas de vigencia de concesión y reportes PUEAA confirmadas manualmente por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 11-12",
+      "priority": "high",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-tarifa-comunitaria-cra-1038",
+      "name": "Estructuración de presupuesto anual y aprobación de tarifa comunitaria bajo régimen de libertad vigilada (Resolución CRA 1038 de 2026)",
+      "simpleExplanation": "A partir del 1 de enero de 2027 entra en aplicación el Nuevo Marco Tarifario para Gestores Comunitarios (Resolución CRA 1038 de 2026). Bajo libertad vigilada, la Junta Directiva prepara el presupuesto anual de ingresos y gastos y propone la tarifa comunitaria, y la Asamblea General (como Entidad Tarifaria Local) la aprueba.",
+      "competentEntity": "Asamblea General del Gestor Comunitario (como Entidad Tarifaria Local), Comisión de Regulación de Agua Potable y Saneamiento Básico (CRA) y SSPD (vigilancia)",
+      "applicabilityConditions": [
+        "Aplica a Gestores Comunitarios prestadores de los servicios públicos domiciliarios de acueducto y/o alcantarillado comprendidos en el ámbito de aplicación de la Resolución CRA 1038 de 2026 (inicio de aplicación: 1 de enero de 2027)."
+      ],
+      "exceptions": [
+        "NO aplica a Sistemas de Aprovisionamiento para el acceso universal, los cuales están excluidos de la normativa expedida por la CRA (Decreto 0960 de 2025, art. 2.3.8.1.3, p. 5)."
+      ],
+      "requirements": [
+        "Presupuesto anual de ingresos y gastos elaborado y presentado por la Junta Directiva.",
+        "Propuesta de tarifa comunitaria sustentada en el presupuesto (incorporando cuidado de cuencas y componente social según Guía CRA 1038 de 2026).",
+        "Aprobación formal por la Asamblea General actuando como Entidad Tarifaria Local.",
+        "Pendiente: consultar el articulado íntegro de la Resolución CRA 1038 de 2026 para verificar los plazos y formatos exactos de divulgación a usuarios y reporte a CRA/SSPD."
+      ],
+      "steps": [
+        "Elaborar en Junta Directiva el presupuesto anual de ingresos y gastos del acueducto comunitario.",
+        "Calcular y proponer la tarifa comunitaria siguiendo los criterios de la Resolución CRA 1038 de 2026 y su Guía de aplicación.",
+        "Presentar el presupuesto y la tarifa ante la Asamblea General para aprobación formal en calidad de Entidad Tarifaria Local.",
+        "Levantar el acta de aprobación y conservar los soportes presupuestales y de indicadores simplificados (continuidad, ISGP) en XIE.",
+        "Pendiente: verificar y ejecutar los reportes tarifarios simplificados a SSPD/CRA conforme al articulado completo de la Res. CRA 1038 de 2026."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Guía de aplicación de la Resolución CRA 1038 de 2026 para Gestores Comunitarios (noviembre 2026)",
+          "type": "guia_oficial",
+          "downloadUrl": "https://www.cra.gov.co/sites/default/files/2026-11/Guia_aplicacion_Resolucion_CRA_1038-de_2026_Gestores_Comunitarios.pdf",
+          "status": "Enlace oficial verificado"
+        },
+        {
+          "name": "Presupuesto anual de ingresos y gastos y Acta de aprobación tarifaria de Asamblea General",
+          "type": "documento_interno",
+          "downloadUrl": null,
+          "status": "Generado por el gestor comunitario"
+        }
+      ],
+      "periodicity": "Anual (estructuración del presupuesto anual de ingresos y gastos); inicio de aplicación del marco tarifario: 1 de enero de 2027 (plazos exactos de reporte pendientes de consulta íntegra).",
+      "articleAndPage": "Decreto 0960 de 2025, art. 2.3.8.2.7 (pp. 12-13); Resolución CRA 1038 del 30 de junio de 2026 y Guía de aplicación CRA (noviembre 2026, pp. 4-12, consulta parcial).",
+      "limitations": [
+        "No se consultó el articulado completo de la Resolución CRA 1038 de 2026; faltan por verificar las reglas exactas de subsegmentación, publicación/información tarifaria, modelo de Contrato de Servicios Públicos y transición desde la Resolución CRA 943 de 2021.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Presupuesto anual aprobado",
+          "Estudio o soporte de tarifa comunitaria",
+          "Acta de Asamblea General (Entidad Tarifaria Local)"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Asamblea anual de presupuesto/tarifa y entrada en aplicación el 1 de enero de 2027 (confirmación manual del gestor)"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-res-cra-1038-2026",
+        "src-guia-cra-1038-2026"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 12-13; Guía CRA 1038/2026: pp. 4-12",
+      "priority": "critical",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-subsidio-comunitario-solicitud-mvct",
+      "name": "Solicitud, otorgamiento y aplicación del Subsidio Comunitario en el servicio público domiciliario de acueducto",
+      "simpleExplanation": "Es un apoyo económico directo de la Nación (MVCT) para descontar en la factura de acueducto a los hogares de menores ingresos (estratos 1 y 2) atendidos por gestores comunitarios. Para 2026 cubre hasta $16.608 por suscriptor al mes, sin superar el 80% de la factura en estrato 1 ni el 50% en estrato 2, y solo se descuenta después de recibir el giro del Ministerio.",
+      "competentEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT)",
+      "applicabilityConditions": [
+        "Gestores Comunitarios que presten el servicio público domiciliario de acueducto a suscriptores residenciales de menores ingresos (estratos 1 y 2).",
+        "Cumplir los requisitos del artículo 2.3.8.3.1 del Decreto 1077 de 2015 (Decreto 0960 de 2025) y las condiciones y requisitos de los artículos 5 y 6 de la Resolución MVCT 0552 del 5 de agosto de 2026."
+      ],
+      "exceptions": [
+        "Están excluidos del subsidio comunitario: viviendas en parcelaciones campestres o destinadas a usos recreativos o servicios de alojamiento; predios rurales destinados a producción agropecuaria de mediana a gran escala; lotes sin construcción de vivienda; y predios desocupados (Res. MVCT 0552 de 2026).",
+        "Sujeto a disponibilidad presupuestal del MVCT; no se reconocen subsidios aplicados antes del giro de recursos ni a suscriptores no incluidos en el acto administrativo de otorgamiento.",
+        "NO aplica a sistemas de aprovisionamiento (es exclusivo del servicio público domiciliario de acueducto; los sistemas de aprovisionamiento cuentan con el mecanismo especial de apoyo)."
+      ],
+      "requirements": [
+        "Cumplir artículo 2.3.8.3.1 del Decreto 1077 de 2015 (existencia y representación, carácter comunitario, registro aplicable).",
+        "Identificar previamente el listado de suscriptores de menores ingresos (estratos 1 y 2) excluyendo los inmuebles no elegibles.",
+        "Presentar solicitud a través del canal dispuesto por el MVCT con el cumplimiento integral de los artículos 5 y 6 de la Resolución MVCT 0552 de 2026.",
+        "Pendiente: consulta íntegra del listado exacto de documentos y certificaciones exigidos en los artículos 5 y 6 de la Resolución MVCT 0552 de 2026."
+      ],
+      "steps": [
+        "Depurar el padrón de suscriptores de estratos 1 y 2 verificando que no incurran en las causales de exclusión de la Resolución MVCT 0552 de 2026.",
+        "Reunir la carpeta base del art. 2.3.8.3.1 y los anexos completos exigidos por los artículos 5 y 6 de la Res. MVCT 0552 de 2026.",
+        "Radicar la solicitud ante el MVCT por el canal oficial dispuesto para el subsidio comunitario.",
+        "Esperar el acto administrativo de otorgamiento y el giro efectivo de los recursos.",
+        "Aplicar el subsidio como descuento en la factura o documento equivalente únicamente en el período de facturación inmediatamente siguiente al recibo del giro, respetando el tope ($16.608/mes en 2026 y 80% estrato 1 / 50% estrato 2)."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Resolución MVCT 0552 del 5 de agosto de 2026 (texto oficial)",
+          "type": "norma_oficial",
+          "downloadUrl": "https://www.minvivienda.gov.co/sites/default/files/normativa/res-0552-2026-mvct.pdf",
+          "status": "Enlace oficial verificado"
+        },
+        {
+          "name": "Listado de suscriptores de menores ingresos y anexos del art. 6 de Res. MVCT 0552/2026",
+          "type": "formulario_institucional",
+          "downloadUrl": null,
+          "status": "Pendiente extraer plantillas y requisitos exactos del art. 6 del PDF completo"
+        }
+      ],
+      "periodicity": "Aplicación mensual/por período de facturación posterior al giro; verificación previa a cada giro por el MVCT y actualización anual del monto de referencia ($16.608 en 2026).",
+      "articleAndPage": "Decreto 0960 de 2025, arts. 2.3.8.3.10, 2.3.8.3.11 y 2.3.8.3.12 (pp. 19-20); Resolución MVCT 0552 del 5 de agosto de 2026 (arts. 4, 5, 6, 7 y 11, consulta parcial).",
+      "limitations": [
+        "Los artículos 5 y 6 de la Resolución MVCT 0552 de 2026 solo se consultaron en fragmentos; falta leer el PDF completo para detallar cada anexo documental, manejo de saldos excedentes y causales exactas de suspensión o terminación.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Solicitud radicada ante MVCT",
+          "Listado de suscriptores beneficiarios",
+          "Resolución de otorgamiento del subsidio comunitario",
+          "Soportes de giro y facturas con descuento aplicado"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Control de aplicación del descuento en el ciclo siguiente al giro (confirmado manualmente por el usuario)"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-res-mvct-0552-2026"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 19-20; Res. MVCT 0552/2026: consulta parcial (p. 8 de 16 y fragmentos)",
+      "priority": "critical",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-reporte-sui-subsidio-comunitario",
+      "name": "Reporte de información del Subsidio Comunitario en el SUI (Formulario Información Subsidio Comunitario)",
+      "simpleExplanation": "Los gestores comunitarios beneficiarios del subsidio comunitario deben reportar a la Superservicios (en el SUI) cómo recibieron y aplicaron esos dineros, usando el formulario específico establecido en la Resolución SSPD 20241000389885 de 2024.",
+      "competentEntity": "Superintendencia de Servicios Públicos Domiciliarios (SSPD)",
+      "applicabilityConditions": [
+        "Aplica exclusivamente a Gestores Comunitarios beneficiarios de la asignación y giro del subsidio comunitario en el servicio público domiciliario de acueducto."
+      ],
+      "exceptions": [
+        "NO aplica a gestores comunitarios que no reciban el subsidio comunitario ni a sistemas de aprovisionamiento.",
+        "NO sustituye ni regula la inscripción o actualización general en el RUPS (la cual se rige por la Resolución SSPD 20181000120515 de 2018)."
+      ],
+      "requirements": [
+        "Contar con acceso activo al SUI de la SSPD y registros contables/de facturación de la aplicación del subsidio comunitario.",
+        "Pendiente: consultar el texto íntegro de la Resolución SSPD 20241000389885 de 2024 para extraer variables exactas del formulario y plazos de cargue, y verificar si fue ajustada tras la Resolución MVCT 0552 de 2026."
+      ],
+      "steps": [
+        "Consolidar los soportes de giro recibido del MVCT y los descuentos efectivamente aplicados en las facturas de suscriptores beneficiarios.",
+        "Ingresar al SUI y diligenciar el Formulario Información Subsidio Comunitario dispuesto conforme a la Resolución SSPD 20241000389885 de 2024.",
+        "Certificar el cargue y guardar el comprobante del SUI en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Resolución SSPD 20241000389885 del 25 de julio de 2024 (PDF oficial)",
+          "type": "norma_oficial",
+          "downloadUrl": "https://www.superservicios.gov.co/system/files/2024-07/Resolucion-20241000389885.pdf",
+          "status": "Enlace oficial verificado"
+        },
+        {
+          "name": "Formulario Información Subsidio Comunitario en el SUI",
+          "type": "plataforma_oficial",
+          "downloadUrl": null,
+          "status": "Disponible dentro del aplicativo SUI (SSPD); estructura detallada pendiente de lectura completa"
+        }
+      ],
+      "periodicity": "Pendiente confirmar periodicidad y fechas límite exactas en el texto íntegro de la Resolución SSPD 20241000389885 de 2024 y posibles modificaciones de 2026.",
+      "articleAndPage": "Resolución SSPD 20241000389885 del 25 de julio de 2024 (consulta parcial); Decreto 0960 de 2025, arts. 2.3.8.2.8 (p. 13) y 2.3.8.3.12 (p. 20).",
+      "limitations": [
+        "No se consultó el texto íntegro del anexo técnico ni el calendario de cargue de la Resolución SSPD 20241000389885 de 2024.",
+        "Pendiente confirmar si la SSPD emitió resolución complementaria entre agosto y diciembre de 2026 para armonizar el reporte SUI con la Resolución MVCT 0552 de 2026.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "informes",
+        "suggestedArtifacts": [
+          "Certificado de cargue SUI del Subsidio Comunitario",
+          "Soportes de facturación y conciliación del subsidio"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Recordatorio de reporte SUI confirmado manualmente por el usuario según calendario vigente"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-res-sspd-20241000389885",
+        "src-decreto-0960-2025",
+        "src-res-mvct-0552-2026"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 13, 20; Res. SSPD 20241000389885: consulta parcial",
+      "priority": "high",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-registro-sinas-gc",
+      "name": "Registro y caracterización del Gestor Comunitario en el SINAS",
+      "simpleExplanation": "El SINAS es el sistema de información administrado por el MVCT para caracterizar a los gestores comunitarios y sus sistemas de agua y saneamiento. Estar registrado allí es uno de los requisitos habilitantes para acceder a los instrumentos de apoyo y fortalecimiento del Decreto 0960 de 2025, en especial para los sistemas de aprovisionamiento que no usan RUPS.",
+      "competentEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT) en articulación con municipios/distritos",
+      "applicabilityConditions": [
+        "Aplica a Gestores Comunitarios (especialmente rurales y sistemas de aprovisionamiento) que requieran caracterización oficial y acceso a instrumentos de apoyo y fortalecimiento comunitario."
+      ],
+      "exceptions": [
+        "El artículo 2.3.8.3.1 num. 3 del Decreto 0960 de 2025 señala el registro en el SINAS o en el RUPS según corresponda al instrumento y modalidad de gestión."
+      ],
+      "requirements": [
+        "Información básica organizativa y técnica del Gestor Comunitario y de su sistema de agua/saneamiento.",
+        "Pendiente: verificar la resolución o instructivo técnico vigente del MVCT que implementó la adecuación del SINAS ordenada en el art. 2.3.8.3.14 del Decreto 0960 de 2025."
+      ],
+      "steps": [
+        "Recopilar los datos organizativos, ubicación, infraestructura y población beneficiaria del acueducto.",
+        "Coordinar con el municipio/distrito o acceder al canal oficial del SINAS del MVCT para efectuar el registro o actualización de la ficha.",
+        "Conservar el soporte de inscripción en el SINAS dentro del expediente habilitante en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Ficha / Plataforma SINAS del MVCT",
+          "type": "plataforma_oficial",
+          "downloadUrl": null,
+          "status": "Pendiente verificar URL oficial activa e instructivo actualizado post-Decreto 0960 de 2025"
+        }
+      ],
+      "periodicity": "No indicada expresamente en el Decreto 0960 de 2025 (pendiente verificar periodicidad en la reglamentación técnica del SINAS).",
+      "articleAndPage": "Decreto 0960 de 2025, arts. 2.3.8.3.1 num. 3 (pp. 14-15) y 2.3.8.3.14 (pp. 20-21).",
+      "limitations": [
+        "No se consultó la Resolución MVCT 487 de 2017 ni el acto administrativo de adecuación del SINAS posterior a septiembre de 2025.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "informes",
+        "suggestedArtifacts": [
+          "Soporte de registro o actualización en SINAS",
+          "Ficha de caracterización técnica y organizativa"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actualización periódica de ficha SINAS confirmada manualmente por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "pp. 14-15, 20-21",
+      "priority": "high",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-postulacion-proyectos-minima-cuantia-y-apoyo",
+      "name": "Acceso a proyectos de mínima cuantía, financiación de infraestructura y mecanismo especial de apoyo para sistemas de aprovisionamiento",
+      "simpleExplanation": "El Decreto 0960 de 2025 permite financiar obras, equipos (como instrumentos de calidad y micromedidores), gestión predial y trámites ambientales para gestores comunitarios, además de crear proyectos de mínima cuantía simplificados y un mecanismo especial de apoyo exclusivo para sistemas de aprovisionamiento.",
+      "competentEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT), Planes Departamentales de Agua (PDA) y entidades territoriales",
+      "applicabilityConditions": [
+        "Proyectos de mínima cuantía y financiación de infraestructura (arts. 2.3.8.3.6 y 2.3.8.3.7): Gestores Comunitarios que cumplan los requisitos del art. 2.3.8.3.1.",
+        "Mecanismo especial de apoyo (art. 2.3.8.3.8): Gestores Comunitarios que operen sistemas de aprovisionamiento para el acceso universal."
+      ],
+      "exceptions": [
+        "En ningún caso los recursos financieros del mecanismo especial de apoyo serán transferidos directamente a los beneficiarios individuales de los GC (art. 2.3.8.3.8 par. 1).",
+        "En gestión predial financiada con recursos públicos, los derechos reales constituidos quedarán a nombre de la entidad territorial (art. 2.3.8.3.7).",
+        "La asignación está sujeta a disponibilidad presupuestal y al Marco de Gasto de Mediano Plazo."
+      ],
+      "requirements": [
+        "Cumplir los requisitos habilitantes del artículo 2.3.8.3.1 del Decreto 0960 de 2025.",
+        "Formulación del proyecto conforme a los lineamientos simplificados de mínima cuantía o a la reglamentación del mecanismo especial de apoyo.",
+        "Pendiente: consulta íntegra de la reglamentación expedida en 2026 por el MVCT para proyectos de mínima cuantía y para el mecanismo especial de apoyo (incluyendo verificación directa de la Resolución MVCT 0867 de 2026)."
+      ],
+      "steps": [
+        "Identificar la necesidad priorizada (obra menor, equipos de calidad/micromedición, trámites ambientales, gestión predial o sostenibilidad del sistema de aprovisionamiento).",
+        "Verificar requisitos del art. 2.3.8.3.1 y coordinar con la entidad territorial o PDA cuando se requiera titularidad predial o cofinanciación.",
+        "Formular y radicar la postulación conforme a las convocatorias y resoluciones vigentes del MVCT.",
+        "Conservar el expediente técnico, convenios y soportes de ejecución en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Formatos de estructuración de proyectos de mínima cuantía y mecanismo especial de apoyo (MVCT)",
+          "type": "formulario_institucional",
+          "downloadUrl": null,
+          "status": "Pendiente consultar texto íntegro de resoluciones reglamentarias de 2026"
+        }
+      ],
+      "periodicity": "Según apertura de convocatorias, ventanas de ventanilla única o disponibilidad presupuestal.",
+      "articleAndPage": "Decreto 0960 de 2025, arts. 2.3.8.3.6, 2.3.8.3.7 y 2.3.8.3.8 (pp. 16-19); referencia parcial a Resolución MVCT 0867 de 2026.",
+      "limitations": [
+        "La Resolución MVCT 0867 de 2026 aparece con referencias divergentes en fragmentos del índice CRA (mecanismo especial de apoyo y otorgamiento de subsidio comunitario a 92 gestores); su texto íntegro debe consultarse antes de publicar requisitos operativos.",
+        "Pendiente verificar si el MVCT expidió resolución específica sobre proyectos de mínima cuantía al 6 de diciembre de 2026.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "informes",
+        "suggestedArtifacts": [
+          "Perfil o proyecto formulado",
+          "Radicado de postulación ante MVCT/PDA",
+          "Convenios e informes de ejecución"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Fechas de convocatorias e hitos de ejecución ingresados y confirmados manualmente por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-res-mvct-0867-2026"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 16-19",
+      "priority": "medium",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-asociaciones-publico-populares-pmfc",
+      "name": "Vinculación a Programas Municipales de Fortalecimiento Comunitario (PMFC) y celebración de Asociaciones Público-Populares (APP)",
+      "simpleExplanation": "Los municipios y distritos deben formular Programas Municipales de Fortalecimiento Comunitario (PMFC) y pueden celebrar Asociaciones Público-Populares (APP) con los gestores comunitarios para proteger cuencas, instalar acometidas o tanques, optimizar sistemas y fortalecer capacidades organizativas.",
+      "competentEntity": "Alcaldías municipales/distritales, entidades territoriales y entidades públicas contratantes (con lineamientos del MVCT)",
+      "applicabilityConditions": [
+        "Aplica a Gestores Comunitarios que cumplan requisitos del art. 2.3.8.3.1 del Decreto 0960 de 2025 y operen en el municipio o distrito donde se implemente un PMFC o se estructure una Asociación Público-Popular."
+      ],
+      "exceptions": [
+        "Depende de la adopción territorial del PMFC y de la estructuración presupuestal/contractual de la entidad pública contratante."
+      ],
+      "requirements": [
+        "Cumplir los requisitos del artículo 2.3.8.3.1 del Decreto 0960 de 2025.",
+        "Alinear el objeto de la APP con actividades habilitadas en el art. 2.3.8.3.9 (conservación de cuencas, acometidas/redes/intradomiciliarias, tanques, soluciones individuales o colectivas, fortalecimiento organizativo/técnico).",
+        "Pendiente: consulta íntegra de la Resolución MVCT 0475 de 2026 (PMFC) y del régimen contractual específico aplicable a las Asociaciones Público-Populares."
+      ],
+      "steps": [
+        "Consultar ante la alcaldía o secretaría competente (en Bogotá, la Secretaría Distrital del Hábitat) la existencia del PMFC o mecanismos de fortalecimiento territorial vigentes.",
+        "Solicitar inclusión del Gestor Comunitario en el diagnóstico y plan de acción territorial.",
+        "Presentar propuesta o manifestación de interés para celebrar Asociaciones Público-Populares en los objetos previstos por el art. 2.3.8.3.9.",
+        "Archivar convenios, actas de concertación y soportes de ejecución en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Resolución MVCT 0475 de 2026 (PMFC - referencia oficial CRA)",
+          "type": "norma_oficial",
+          "downloadUrl": "https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0475_2026.htm",
+          "status": "Enlace oficial verificado; texto completo pendiente de lectura"
+        }
+      ],
+      "periodicity": "Articulada con los planes de desarrollo y presupuestos territoriales (art. 2.3.8.3.5); sin fecha fija universal.",
+      "articleAndPage": "Decreto 0960 de 2025, arts. 2.3.8.3.3 (pp. 15-16), 2.3.8.3.5 (p. 16) y 2.3.8.3.9 (p. 19); referencia parcial a Resolución MVCT 0475 de 2026.",
+      "limitations": [
+        "No se consultó el texto íntegro de la Resolución MVCT 0475 de 2026 ni la reglamentación general de contratación estatal para Asociaciones Público-Populares.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "distrital",
+        "suggestedArtifacts": [
+          "Oficios de articulación con la alcaldía/SDHT",
+          "Convenios o contratos de Asociación Público-Popular",
+          "Actas de seguimiento territorial"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Hitos contractuales o mesas territoriales confirmados manualmente por el usuario"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-res-mvct-0475-2026"
+      ],
+      "sourcePage": "Decreto 0960/2025: pp. 15-16, 19",
+      "priority": "medium",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-minimo-vital-y-apoyo-sdht-bogota",
+      "name": "Gestión del apoyo técnico distrital y beneficio del Mínimo Vital de Agua en Bogotá rural (SDHT)",
+      "simpleExplanation": "En el Distrito Capital (Bogotá), la Secretaría Distrital del Hábitat (SDHT) ha brindado apoyo técnico/organizativo a acueductos comunitarios (Decreto Distrital 552 de 2011) y administrado el programa del Mínimo Vital de agua potable (creado como 6 m³/mes para hogares de estratos 1 y 2 bajo Decretos Distritales 485 de 2011 y 064 de 2012). Su vigencia y procedimiento operativo a diciembre de 2026 requieren verificación directa con la SDHT.",
+      "competentEntity": "Secretaría Distrital del Hábitat (SDHT) de Bogotá D.C.",
+      "applicabilityConditions": [
+        "Aplica únicamente a acueductos comunitarios ubicados en el área rural de Bogotá D.C. que cumplan los lineamientos distritales vigentes."
+      ],
+      "exceptions": [
+        "No aplica a gestores comunitarios ubicados fuera de Bogotá D.C. (ej. municipios de Cundinamarca u otros departamentos).",
+        "Su compatibilidad o concurrencia con el Subsidio Comunitario nacional (Resolución MVCT 0552 de 2026) está pendiente de verificación normativa."
+      ],
+      "requirements": [
+        "Información histórica extraída de la Guía SDHT (octubre 2022, pp. 10-11 y 16): referencia al Decreto Distrital 552 de 2011 (apoyo técnico y fortalecimiento) y al Decreto Distrital 485 de 2011 modificado por Decreto 064 de 2012 (Mínimo Vital de 6 m³/mes para suscriptores residenciales de estratos 1 y 2 en hogares de 4 personas).",
+        "Pendiente: lectura íntegra de la Sección VI de la Guía SDHT (no extraída en los adjuntos) y verificación de vigencia de los decretos distritales y de la Resolución SDHT 047 de 2022 al 6 de diciembre de 2026."
+      ],
+      "steps": [
+        "Confirmar que el área de atención del acueducto comunitario pertenece a Bogotá D.C.",
+        "Verificar directamente ante la SDHT los lineamientos y requisitos vigentes a diciembre de 2026 para apoyo técnico y beneficio del Mínimo Vital.",
+        "Pendiente: detallar pasos operativos y formatos de reporte una vez consultada la Sección VI de la Guía y las normas distritales vigentes."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Guía práctica para la gestión y operación de acueductos comunitarios (SDHT, octubre 2022 - fuente histórica orientadora)",
+          "type": "guia_historica",
+          "downloadUrl": "https://habitatbogota.gov.co/sites/default/files/documents/2024-11/AF-GUIA%20PARA%20ACUEDUCTOS-27-10.pdf",
+          "status": "Enlace oficial verificado; solo pp. 1-16 consultadas en esta sesión"
+        }
+      ],
+      "periodicity": "Pendiente verificar periodicidad operativa vigente ante la SDHT.",
+      "articleAndPage": "Guía práctica SDHT (octubre 2022), Introducción y Sección I, pp. 10-11 y 16 (información histórica; cita Decretos Distritales 552 de 2011, 485 de 2011 y 064 de 2012).",
+      "limitations": [
+        "Fuente de naturaleza orientadora/histórica (octubre de 2022), consultada parcialmente (pp. 1-16).",
+        "No se comprobó externamente la vigencia actualizada a diciembre de 2026 de los Decretos Distritales 485/2011, 552/2011, 064/2012 ni de la Resolución SDHT 047/2022.",
+        "Debe contrastarse con el régimen del Subsidio Comunitario nacional (Resolución MVCT 0552 de 2026) para evitar inconsistencias en facturación.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "distrital",
+        "suggestedArtifacts": [
+          "Oficios y radicados ante la SDHT",
+          "Convenios o soportes del beneficio del Mínimo Vital",
+          "Actas de asistencia técnica distrital"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Plazos distritales confirmados manualmente por el gestor con la SDHT"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-guia-sdht-2022"
+      ],
+      "sourcePage": "Guía SDHT: pp. 10-11, 16 (pp. 17+ no consultadas)",
+      "priority": "high",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-regimen-tributario-sin-animo-lucro",
+      "name": "Soporte del carácter sin ánimo de lucro y calidad de no contribuyente del impuesto sobre la renta",
+      "simpleExplanation": "El Decreto 0960 de 2025 reafirma que los gestores comunitarios constituidos como personas jurídicas sin ánimo de lucro son no contribuyentes del impuesto sobre la renta (artículo 23 del Estatuto Tributario) y deben reinvertir sus excedentes en el objeto social comunitario. Los trámites operativos específicos ante la DIAN deben verificarse con normativa tributaria vigente.",
+      "competentEntity": "Dirección de Impuestos y Aduanas Nacionales (DIAN) y órgano de gobierno del Gestor Comunitario",
+      "applicabilityConditions": [
+        "Aplica a Gestores Comunitarios constituidos como personas jurídicas sin ánimo de lucro conforme al artículo 2.3.8.2.5 del Decreto 1077 de 2015 (subrogado por Decreto 0960 de 2025)."
+      ],
+      "exceptions": [
+        "El alcance de obligaciones formales complementarias ante la DIAN (RUT, declaración de ingresos y patrimonio, retención en la fuente, facturación electrónica o documento equivalente) no se encuentra regulado en el Decreto 0960 de 2025 y depende del Estatuto Tributario (pendiente de verificación)."
+      ],
+      "requirements": [
+        "Acreditar en estatutos y en el certificado de existencia el carácter de persona jurídica sin ánimo de lucro.",
+        "Destinar y reinvertir integralmente los excedentes en el desarrollo del objeto comunitario.",
+        "Pendiente: verificar responsabilidades tributarias exactas en el RUT y obligaciones formales vigentes ante la DIAN al 6 de diciembre de 2026."
+      ],
+      "steps": [
+        "Verificar que los estatutos establezcan expresamente el carácter sin ánimo de lucro y la reinversión de excedentes en el objeto comunitario.",
+        "Revisar con apoyo contable o directamente ante la DIAN la correcta clasificación de responsabilidades en el RUT bajo el artículo 23 del Estatuto Tributario.",
+        "Conservar el RUT actualizado y los estados financieros/actas de reinversión de excedentes en XIE."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Registro Único Tributario (RUT) actualizado ante la DIAN",
+          "type": "soporte_tributario",
+          "downloadUrl": null,
+          "status": "Pendiente verificar requisitos y formularios DIAN vigentes"
+        },
+        {
+          "name": "Acta de Asamblea sobre destinación/reinversión de excedentes",
+          "type": "documento_interno",
+          "downloadUrl": null,
+          "status": "Documento propio del gestor"
+        }
+      ],
+      "periodicity": "Anual (aprobación de estados financieros y reinversión de excedentes; calendario tributario DIAN pendiente de verificación externa).",
+      "articleAndPage": "Decreto 0960 de 2025, art. 2.3.8.2.5 (p. 11).",
+      "limitations": [
+        "El Decreto 0960 de 2025 solo recoge la regla sustantiva del artículo 23 del Estatuto Tributario; no incluye obligaciones formales DIAN (declaración de ingresos y patrimonio, documento equivalente electrónico de servicios públicos, etc.), las cuales están pendientes de consulta en fuentes tributarias oficiales.",
+        "Borrador de Gemini no aprobado para publicación. No usar para determinar obligaciones ni fechas."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "RUT vigente",
+          "Estados financieros anuales",
+          "Acta de aprobación y reinversión de excedentes"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Revisión contable/tributaria anual confirmada manualmente por el gestor"
+        }
+      },
+      "verificationStatus": "pending_independent_review",
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "p. 11",
+      "priority": "medium",
+      "publicationStatus": "draft",
+      "classification": "unverified"
+    },
+    {
+      "id": "proc-consulta-reportes-sui",
+      "name": "Consultar reportes pendientes en el SUI",
+      "simpleExplanation": "Utiliza el cronograma oficial y el estado de cargues para revisar la información certificada y pendiente.",
+      "competentEntity": "SSPD",
+      "applicabilityConditions": [
+        "Prestador sujeto a reportes SUI."
+      ],
+      "exceptions": [
+        "No asumir todos los reportes aplicables por aparecer en el cronograma."
+      ],
+      "requirements": [
+        "Identificador del prestador y acceso al SUI cuando proceda."
+      ],
+      "steps": [
+        "Consultar cronograma oficial AAA.",
+        "Revisar estado de cargues y confirmar reportes habilitados.",
+        "Organizar soportes y fechas confirmadas."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Cronograma consultado",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Constancias de cargue",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según cronograma y reportes habilitados.",
+      "articleAndPage": "Portal SUI: Cronograma de reportes y Estado general de la información cargada",
+      "limitations": [
+        "No se verificó el Excel específico ni códigos y plazos individuales. XIE no certifica ni radica reportes."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Cronograma consultado",
+          "Constancias de cargue"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-sui-cronograma",
+        "src-sui-estado-cargues"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "institutional_procedure"
+    },
+    {
+      "id": "proc-registro-control-calidad-rural",
+      "name": "Organizar registros de control de calidad",
+      "simpleExplanation": "Conserva resultados de análisis, identificación de puntos y novedades de operación. El protocolo rural prevé registros sistematizados con protección de integridad.",
+      "competentEntity": "Prestador y autoridad sanitaria",
+      "applicabilityConditions": [
+        "Prestadores rurales de acueducto; confirmar régimen sanitario."
+      ],
+      "exceptions": [
+        "La bitácora operativa de XIE no sustituye el registro exigido."
+      ],
+      "requirements": [
+        "Identificar puntos de muestreo y resultados disponibles."
+      ],
+      "steps": [
+        "Archivar análisis físicos, químicos y microbiológicos.",
+        "Conservar novedades y soportes de operación.",
+        "Consultar requisitos vigentes de registro sanitario."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Informes de laboratorio",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Actas de puntos",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Registros operativos",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según protocolo aplicable; sin frecuencia automática.",
+      "articleAndPage": "Resolución 622 de 2020, anexo técnico 4.5",
+      "limitations": [
+        "No se realizó auditoría de conformidad de XIE; se identificó un proyecto de reforma sanitaria 2026, pendiente de verificar su estado final."
+      ],
+      "xieIntegration": {
+        "documentCategory": "calidad",
+        "suggestedArtifacts": [
+          "Informes de laboratorio",
+          "Actas de puntos",
+          "Registros operativos"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-vigilancia-control-calidad-rural",
+      "name": "Diferenciar control y vigilancia de calidad",
+      "simpleExplanation": "El prestador realiza controles; la autoridad sanitaria realiza vigilancia. No confundir los indicadores internos con el IRCA de vigilancia.",
+      "competentEntity": "Prestador y autoridad sanitaria",
+      "applicabilityConditions": [
+        "Acueducto rural sujeto al protocolo sanitario correspondiente."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar población atendida y modalidad de suministro."
+      ],
+      "steps": [
+        "Consultar el plan de muestreo con la autoridad.",
+        "Conservar por separado resultados propios y comunicaciones de vigilancia."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Informes de control",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Resultados de vigilancia",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Consultar frecuencias aplicables.",
+      "articleAndPage": "Resolución 622 de 2020, art. 6 y anexo técnico 3 y 4",
+      "limitations": [
+        "No se calculan frecuencias ni IRCA en XIE; estado de reforma sanitaria 2026 pendiente."
+      ],
+      "xieIntegration": {
+        "documentCategory": "calidad",
+        "suggestedArtifacts": [
+          "Informes de control",
+          "Resultados de vigilancia"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-pqr-atencion",
+      "name": "Organizar peticiones, quejas y recursos",
+      "simpleExplanation": "Los usuarios de servicios públicos pueden presentar PQR relativas al contrato. Organiza su seguimiento y soportes.",
+      "competentEntity": "Prestador de servicios públicos",
+      "applicabilityConditions": [
+        "Prestador de servicio público."
+      ],
+      "exceptions": [
+        "No aplicar automáticamente este régimen a sistemas de aprovisionamiento."
+      ],
+      "requirements": [
+        "Identificar canal institucional y responsable."
+      ],
+      "steps": [
+        "Registrar radicación y asunto.",
+        "Revisar el término aplicable y remitir al responsable.",
+        "Conservar respuesta y evidencia de comunicación."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Radicado",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Respuesta",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soporte de comunicación",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según caso y régimen aplicable.",
+      "articleAndPage": "Ley 142 de 1994 arts. 152–159",
+      "limitations": [
+        "No calcula términos legales ni resuelve recursos; proteger datos personales."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Radicado",
+          "Respuesta",
+          "Soporte de comunicación"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-ley-142-1994"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-pec-rural",
+      "name": "Preparar documentación del Plan de Emergencia y Contingencia",
+      "simpleExplanation": "El protocolo rural consultado prevé elaboración del PEC para prestadores rurales.",
+      "competentEntity": "Prestador y entidades competentes",
+      "applicabilityConditions": [
+        "Prestador rural de servicio de acueducto."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar plan existente y lineamientos oficiales aplicables."
+      ],
+      "steps": [
+        "Consultar los lineamientos del MVCT.",
+        "Organizar plan, responsables y soportes.",
+        "Confirmar actualizaciones y requisitos de reporte."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "PEC",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes de revisión",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según norma y plan aplicables.",
+      "articleAndPage": "Resolución 622 de 2020 art. 8",
+      "limitations": [
+        "No se verificaron íntegramente resoluciones 154/2014 y 549/2017 ni su vigencia posterior; no es un formato oficial."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "PEC",
+          "Soportes de revisión"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "verificationStatus": "relevant_source_sections_checked",
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    }
+  ],
+  "catalogStatus": "pilot_seed_partial_review",
+  "publicationPolicy": "Solo ready: orientación informativa acotada para revisión del piloto, no certificación jurídica. Draft excluido de interfaz y build público. No automatizar aplicabilidad, fechas ni reportes."
+}

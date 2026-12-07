@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { useStatus } from '../app/Status'
 import { documentCategories, type DocumentEntry } from '../domain/documents'
@@ -12,6 +12,7 @@ import { documentCatalogUpdatedKey, readDocuments, storeDocumentCatalog } from '
 import { mergeActivities, readCalendar, stageActivity, updateCalendar } from '../infrastructure/obligations'
 import { openSyncTransport } from '../infrastructure/sync-transport'
 import { ActiveVault } from '../infrastructure/vault'
+import { findProcedure } from './guidance/catalog'
 
 const labels = {
   overdue: 'Vencida', today: 'Vence hoy', soon: 'Próxima a vencer', future: 'Pendiente futura',
@@ -32,6 +33,8 @@ export function ObligationsPage() {
   const vault = workspace instanceof ActiveVault ? workspace : undefined
   const path = useWorkspacePath()
   const { online } = useStatus()
+  const [params] = useSearchParams()
+  const suggested = findProcedure(params.get('guia'))
   const [today, setToday] = useState(bogotaDay)
   const [month, setMonth] = useState(today.slice(0, 7))
   const [day, setDay] = useState('')
@@ -41,7 +44,7 @@ export function ObligationsPage() {
   const [remote, setRemote] = useState<'ready' | 'unavailable'>()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [editing, setEditing] = useState<{ fields: ActivityFields; item?: Activity; replaces?: string }>()
+  const [editing, setEditing] = useState<{ fields: ActivityFields; item?: Activity; replaces?: string; fromGuide?: boolean }>()
   const [details, setDetails] = useState('')
   const request = useRef<AbortController | null>(null)
   useEffect(() => {
@@ -152,6 +155,15 @@ export function ObligationsPage() {
       </button>}
     </div>
     <p>Fechas internas de gestión y vencimientos documentales. Las registra la organización.</p>
+    {suggested && !editing && <section className="card">
+      <h2>Actividad sugerida desde Orientación</h2><p>{suggested.name}</p>
+      <p>Revisa los campos e introduce la fecha que acuerde la organización.</p>
+      {!online && <p>La creación de actividades requiere conexión.</p>}
+      <button type="button" disabled={!writable || !!pending} onClick={() => setEditing({
+        fields: { ...emptyFields(''), title: suggested.name, description: suggested.simpleExplanation,
+          category: suggested.xieIntegration.documentCategory }, fromGuide: true,
+      })}>Revisar actividad sugerida</button>
+    </section>}
     {!vault ? <p>Modo demostración · Actividades ficticias.</p> : <section className="card">
       <p>{!online ? 'Sin conexión. Estás consultando la copia local.' : 'La copia local puede estar desactualizada.'}</p>
       <p>Actividades · {local?.calendar.updatedAt ? formatTime(local.calendar.updatedAt) : 'Sin descarga confirmada'}</p>
@@ -181,7 +193,7 @@ export function ObligationsPage() {
       </> : <button disabled={!writable} onClick={() => void run(signal => send(pending.request, signal, false))}>Reintentar la misma solicitud</button>}
     </section>}
     {editing && local && <ActivityForm key={editing.replaces ?? editing.item?.id ?? 'new'}
-      fields={editing.fields} local={local} disabled={!writable}
+      fields={editing.fields} local={local} disabled={!writable} confirmDate={editing.fromGuide}
       cancel={() => setEditing(undefined)} submit={fields => save(fields, editing.item, editing.replaces)} />}
     <section className="card">
       <div className="section-header"><h2>Resumen de la organización</h2></div>
@@ -255,13 +267,14 @@ export function ObligationsPage() {
   </>
 }
 
-function ActivityForm({ fields, local, disabled, cancel, submit }: {
+function ActivityForm({ fields, local, disabled, confirmDate, cancel, submit }: {
   fields: ActivityFields; local: { aqueducts: { id: string; name: string }[]; plants: { id: string; aqueductId: string; name: string }[];
-    documents: DocumentEntry[] }; disabled: boolean; cancel: () => void; submit: (fields: ActivityFields) => void
+    documents: DocumentEntry[] }; disabled: boolean; confirmDate?: boolean; cancel: () => void; submit: (fields: ActivityFields) => void
 }) {
   const [aqueductId, setAqueduct] = useState(fields.aqueductId ?? '')
   const [plantId, setPlant] = useState(fields.plantId ?? '')
   const [error, setError] = useState('')
+  const [dateConfirmed, setDateConfirmed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus(); heading.current?.scrollIntoView?.({ block: 'start' }) }, [])
   const plants = local.plants.filter(item => item.aqueductId === aqueductId)
@@ -269,6 +282,7 @@ function ActivityForm({ fields, local, disabled, cancel, submit }: {
     event.preventDefault()
     if (disabled) return
     const input = new FormData(event.currentTarget)
+    if (confirmDate && !input.has('confirmedDate')) { setError('Confirma la fecha que ingresaste.'); return }
     const result = activityFields.safeParse({ title: input.get('title'), description: input.get('description'),
       category: input.get('category'), dueDate: input.get('dueDate'), responsible: input.get('responsible'),
       documentId: input.get('documentId') || null, aqueductId: aqueductId || null, plantId: plantId || null, state: fields.state,
@@ -281,7 +295,8 @@ function ActivityForm({ fields, local, disabled, cancel, submit }: {
     <fieldset disabled={disabled}>
       <div className="fields">
         <label>Título<input name="title" defaultValue={fields.title} required maxLength={160} /></label>
-        <label>Fecha límite<input type="date" name="dueDate" defaultValue={fields.dueDate} required /></label>
+        <label>Fecha límite<input type="date" name="dueDate" defaultValue={fields.dueDate} required
+          onChange={() => setDateConfirmed(false)} /></label>
         <label>Categoría<select name="category" defaultValue={fields.category}>{Object.entries(documentCategories)
           .map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Responsable declarado<input name="responsible" defaultValue={fields.responsible} maxLength={120} /></label>
@@ -307,6 +322,8 @@ function ActivityForm({ fields, local, disabled, cancel, submit }: {
           {local.documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select></label>
       </div>
+      {confirmDate && <label><input type="checkbox" name="confirmedDate" required checked={dateConfirmed}
+        onChange={event => setDateConfirmed(event.target.checked)} />Confirmo la fecha que ingresé</label>}
       {error && <p role="alert">{error}</p>}
       <div className="actions"><button>Guardar actividad</button>
         <button type="button" className="button-secondary" onClick={cancel}>Cancelar</button></div>

@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run guidance:check && tsc --noEmit && vite build",
+    "guidance:generate": "node scripts/guidance-catalog.mjs --write",
+    "guidance:check": "node scripts/guidance-catalog.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

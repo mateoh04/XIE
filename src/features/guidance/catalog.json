@@ -1,0 +1,745 @@
+{
+  "schemaVersion": "2.0.0",
+  "reviewDate": "2026-12-06",
+  "procedures": [
+    {
+      "id": "proc-clasificacion-alternativa-gestion",
+      "name": "Identificar la modalidad de gestión",
+      "simpleExplanation": "Distingue prestación de servicios públicos de aprovisionamiento comunitario. Los regímenes son diferentes.",
+      "competentEntity": "Organización; orientación de SDHT/MVCT y SSPD según el caso",
+      "applicabilityConditions": [
+        "Gestión comunitaria del agua"
+      ],
+      "exceptions": [
+        "El aprovisionamiento no queda sometido al régimen de servicios públicos indicado en el artículo citado."
+      ],
+      "requirements": [
+        "Identificar cómo opera la organización."
+      ],
+      "steps": [
+        "Revisar estatutos y características del sistema.",
+        "Consultar la entidad competente si existe duda."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Notas del diagnóstico",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Al cambiar las condiciones; revisión interna.",
+      "articleAndPage": "Art. 2.3.8.2.2",
+      "limitations": [
+        "XIE no determina el régimen ni excluye otras guías."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Notas del diagnóstico"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-estatutos-sistema-aprovisionamiento",
+      "name": "Revisar las reglas del aprovisionamiento",
+      "simpleExplanation": "Los sistemas de aprovisionamiento pueden definir acuerdos comunitarios dentro del marco legal aplicable.",
+      "competentEntity": "Organización comunitaria",
+      "applicabilityConditions": [
+        "Sistema de aprovisionamiento confirmado"
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar forma organizativa."
+      ],
+      "steps": [
+        "Revisar participación, financiación, comunicación y derechos.",
+        "Documentar acuerdos según el régimen propio."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Estatutos o acuerdos vigentes",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Cuando sea necesario.",
+      "articleAndPage": "Art. 2.3.8.2.2 numeral 2",
+      "limitations": [
+        "No equivale a un trámite de personería ni a un modelo estatutario oficial."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Estatutos o acuerdos vigentes"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-rups-inscripcion-actualizacion",
+      "name": "Consultar inscripción y actualización RUPS",
+      "simpleExplanation": "El portal SUI orienta sobre inscripción, actualización y cancelación del registro de prestadores.",
+      "competentEntity": "SSPD",
+      "applicabilityConditions": [
+        "Prestador de servicio público; confirmar régimen y requerimientos actuales."
+      ],
+      "exceptions": [
+        "No asignar RUPS a sistemas de aprovisionamiento únicamente por ser acueductos."
+      ],
+      "requirements": [
+        "Consultar requisitos vigentes según el tipo de organización."
+      ],
+      "steps": [
+        "Entrar al portal SUI.",
+        "Consultar la opción RUPS y la lista de soportes.",
+        "Conservar constancia de la gestión."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Constancia RUPS",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes del trámite",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Consultar actualización anual y novedades; confirmar plazo vigente.",
+      "articleAndPage": "Decreto 0960 art. 2.3.8.2.2 y 2.3.8.2.9; portal SUI, referencia Res. 20181000120515 art. 4",
+      "limitations": [
+        "No se verificó integralmente el acto de 2018 ni sus anexos. Esta guía es de consulta, no una lista exhaustiva de requisitos."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Constancia RUPS",
+          "Soportes del trámite"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-sui-rups-orientacion",
+        "src-sui-rups-preguntas"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "institutional_procedure"
+    },
+    {
+      "id": "proc-plan-gestion-cumplimiento-diferencial",
+      "name": "Preparar un Plan de Gestión diferencial",
+      "simpleExplanation": "El prestador comunitario puede optar por un avance gradual cuando no alcance los estándares de calidad, continuidad o medición.",
+      "competentEntity": "Organización, alcaldía y SSPD",
+      "applicabilityConditions": [
+        "Prestador comunitario con estándares por mejorar; decisión de adoptar el plan."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Diagnóstico inicial, acciones, metas y recursos."
+      ],
+      "steps": [
+        "Identificar brechas y recursos controlables o externos.",
+        "Priorizar calidad; atender continuidad y mínimo vital según corresponda.",
+        "Incorporar el plan al contrato e informar a asociados y beneficiarios dentro de 15 días hábiles de adoptarlo.",
+        "Remitir copia a alcaldía y SSPD."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Plan",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes de comunicación",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Radicados",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Por adopción y seguimiento; sin duración fija inferida.",
+      "articleAndPage": "Art. 2.3.8.2.7",
+      "limitations": [
+        "No se sustentaron 12 años ni prórroga de 6; confirmar canal y reglas complementarias."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Plan",
+          "Soportes de comunicación",
+          "Radicados"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-rurh-caudal-menor-1lps",
+      "name": "Consultar excepción de concesión por caudal bajo",
+      "simpleExplanation": "Existe una excepción condicionada para caudales requeridos inferiores a 1 L/s; se mantiene el registro hídrico.",
+      "competentEntity": "Autoridad ambiental competente",
+      "applicabilityConditions": [
+        "Caudal requerido inferior a 1 L/s.",
+        "Uso exclusivo para consumo humano urbano o subsistencia de la familia rural.",
+        "Fuente no declarada en agotamiento ni en proceso de reglamentación."
+      ],
+      "exceptions": [
+        "No asumir que una captación comunitaria cumple estas condiciones."
+      ],
+      "requirements": [
+        "Datos de fuente, caudal requerido y uso."
+      ],
+      "steps": [
+        "Consultar si cumple todas las condiciones.",
+        "Solicitar orientación sobre inscripción en RURH."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Soporte técnico",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Constancia de RURH",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según trámite y cambios del sistema.",
+      "articleAndPage": "Art. 2.3.8.2.6; Ley 2294 art. 274 num. 4",
+      "limitations": [
+        "No se verificaron formulario ni costos locales."
+      ],
+      "xieIntegration": {
+        "documentCategory": "ambiental",
+        "suggestedArtifacts": [
+          "Soporte técnico",
+          "Constancia de RURH"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-ley-2294-2023"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-concesion-aguas-diferencial-1-a-4lps",
+      "name": "Consultar concesión con requisitos diferenciales",
+      "simpleExplanation": "Para uso doméstico entre 1 y 4 L/s no se exige presentar previamente PUEAA ni autorización sanitaria para otorgar concesión.",
+      "competentEntity": "Autoridad ambiental y sanitaria",
+      "applicabilityConditions": [
+        "Comunidad organizada con uso doméstico y caudal requerido entre 1 y 4 L/s."
+      ],
+      "exceptions": [
+        "No es una dispensa general de protección sanitaria o ambiental."
+      ],
+      "requirements": [
+        "Verificar caudal y uso con la autoridad."
+      ],
+      "steps": [
+        "Solicitar lista vigente de requisitos de concesión.",
+        "Confirmar obligaciones y plazos del acto individual."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Solicitud",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Resolución de concesión",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según acto administrativo.",
+      "articleAndPage": "Art. 2.3.8.2.6; Ley 2294 art. 274 num. 4",
+      "limitations": [
+        "No se encontró plazo de cinco años en estas disposiciones; no inferirlo."
+      ],
+      "xieIntegration": {
+        "documentCategory": "ambiental",
+        "suggestedArtifacts": [
+          "Solicitud",
+          "Resolución de concesión"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-decreto-0960-2025",
+        "src-ley-2294-2023"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "conditional_obligation"
+    },
+    {
+      "id": "proc-consulta-reportes-sui",
+      "name": "Consultar reportes pendientes en el SUI",
+      "simpleExplanation": "Utiliza el cronograma oficial y el estado de cargues para revisar la información certificada y pendiente.",
+      "competentEntity": "SSPD",
+      "applicabilityConditions": [
+        "Prestador sujeto a reportes SUI."
+      ],
+      "exceptions": [
+        "No asumir todos los reportes aplicables por aparecer en el cronograma."
+      ],
+      "requirements": [
+        "Identificador del prestador y acceso al SUI cuando proceda."
+      ],
+      "steps": [
+        "Consultar cronograma oficial AAA.",
+        "Revisar estado de cargues y confirmar reportes habilitados.",
+        "Organizar soportes y fechas confirmadas."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Cronograma consultado",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Constancias de cargue",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según cronograma y reportes habilitados.",
+      "articleAndPage": "Portal SUI: Cronograma de reportes y Estado general de la información cargada",
+      "limitations": [
+        "No se verificó el Excel específico ni códigos y plazos individuales. XIE no certifica ni radica reportes."
+      ],
+      "xieIntegration": {
+        "documentCategory": "control",
+        "suggestedArtifacts": [
+          "Cronograma consultado",
+          "Constancias de cargue"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-sui-cronograma",
+        "src-sui-estado-cargues"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "institutional_procedure"
+    },
+    {
+      "id": "proc-registro-control-calidad-rural",
+      "name": "Organizar registros de control de calidad",
+      "simpleExplanation": "Conserva resultados de análisis, identificación de puntos y novedades de operación. El protocolo rural prevé registros sistematizados con protección de integridad.",
+      "competentEntity": "Prestador y autoridad sanitaria",
+      "applicabilityConditions": [
+        "Prestadores rurales de acueducto; confirmar régimen sanitario."
+      ],
+      "exceptions": [
+        "La bitácora operativa de XIE no sustituye el registro exigido."
+      ],
+      "requirements": [
+        "Identificar puntos de muestreo y resultados disponibles."
+      ],
+      "steps": [
+        "Archivar análisis físicos, químicos y microbiológicos.",
+        "Conservar novedades y soportes de operación.",
+        "Consultar requisitos vigentes de registro sanitario."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Informes de laboratorio",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Actas de puntos",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Registros operativos",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según protocolo aplicable; sin frecuencia automática.",
+      "articleAndPage": "Resolución 622 de 2020, anexo técnico 4.5",
+      "limitations": [
+        "No se realizó auditoría de conformidad de XIE; se identificó un proyecto de reforma sanitaria 2026, pendiente de verificar su estado final."
+      ],
+      "xieIntegration": {
+        "documentCategory": "calidad",
+        "suggestedArtifacts": [
+          "Informes de laboratorio",
+          "Actas de puntos",
+          "Registros operativos"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-vigilancia-control-calidad-rural",
+      "name": "Diferenciar control y vigilancia de calidad",
+      "simpleExplanation": "El prestador realiza controles; la autoridad sanitaria realiza vigilancia. No confundir los indicadores internos con el IRCA de vigilancia.",
+      "competentEntity": "Prestador y autoridad sanitaria",
+      "applicabilityConditions": [
+        "Acueducto rural sujeto al protocolo sanitario correspondiente."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar población atendida y modalidad de suministro."
+      ],
+      "steps": [
+        "Consultar el plan de muestreo con la autoridad.",
+        "Conservar por separado resultados propios y comunicaciones de vigilancia."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Informes de control",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Resultados de vigilancia",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Consultar frecuencias aplicables.",
+      "articleAndPage": "Resolución 622 de 2020, art. 6 y anexo técnico 3 y 4",
+      "limitations": [
+        "No se calculan frecuencias ni IRCA en XIE; estado de reforma sanitaria 2026 pendiente."
+      ],
+      "xieIntegration": {
+        "documentCategory": "calidad",
+        "suggestedArtifacts": [
+          "Informes de control",
+          "Resultados de vigilancia"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-pqr-atencion",
+      "name": "Organizar peticiones, quejas y recursos",
+      "simpleExplanation": "Los usuarios de servicios públicos pueden presentar PQR relativas al contrato. Organiza su seguimiento y soportes.",
+      "competentEntity": "Prestador de servicios públicos",
+      "applicabilityConditions": [
+        "Prestador de servicio público."
+      ],
+      "exceptions": [
+        "No aplicar automáticamente este régimen a sistemas de aprovisionamiento."
+      ],
+      "requirements": [
+        "Identificar canal institucional y responsable."
+      ],
+      "steps": [
+        "Registrar radicación y asunto.",
+        "Revisar el término aplicable y remitir al responsable.",
+        "Conservar respuesta y evidencia de comunicación."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "Radicado",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Respuesta",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soporte de comunicación",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según caso y régimen aplicable.",
+      "articleAndPage": "Ley 142 de 1994 arts. 152–159",
+      "limitations": [
+        "No calcula términos legales ni resuelve recursos; proteger datos personales."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "Radicado",
+          "Respuesta",
+          "Soporte de comunicación"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-ley-142-1994"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    },
+    {
+      "id": "proc-pec-rural",
+      "name": "Preparar documentación del Plan de Emergencia y Contingencia",
+      "simpleExplanation": "El protocolo rural consultado prevé elaboración del PEC para prestadores rurales.",
+      "competentEntity": "Prestador y entidades competentes",
+      "applicabilityConditions": [
+        "Prestador rural de servicio de acueducto."
+      ],
+      "exceptions": [],
+      "requirements": [
+        "Identificar plan existente y lineamientos oficiales aplicables."
+      ],
+      "steps": [
+        "Consultar los lineamientos del MVCT.",
+        "Organizar plan, responsables y soportes.",
+        "Confirmar actualizaciones y requisitos de reporte."
+      ],
+      "documentsAndForms": [
+        {
+          "name": "PEC",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        },
+        {
+          "name": "Soportes de revisión",
+          "type": "soporte_sugerido",
+          "downloadUrl": null,
+          "status": "Soporte para organizar; no se afirma que sea formato oficial obligatorio."
+        }
+      ],
+      "periodicity": "Según norma y plan aplicables.",
+      "articleAndPage": "Resolución 622 de 2020 art. 8",
+      "limitations": [
+        "No se verificaron íntegramente resoluciones 154/2014 y 549/2017 ni su vigencia posterior; no es un formato oficial."
+      ],
+      "xieIntegration": {
+        "documentCategory": "interna",
+        "suggestedArtifacts": [
+          "PEC",
+          "Soportes de revisión"
+        ],
+        "calendar": {
+          "canCalculateAutomatically": false,
+          "requiresUserConfirmation": true,
+          "suggestedReminderType": "Actividad voluntaria con fecha introducida y confirmada por el gestor"
+        }
+      },
+      "sourceReferences": [
+        "src-res-622-2020"
+      ],
+      "sourcePage": "Consulta web por artículo o apartado (sin paginación)",
+      "priority": "high",
+      "publicationStatus": "ready",
+      "classification": "recommended_practice"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src-decreto-0960-2025",
+      "title": "Decreto 0960 del 1 de septiembre de 2025 — Por el cual se reglamenta parcialmente el artículo 274 de la Ley 2294 de 2023 y se subroga el Título 8 de la Parte 3 del Libro 2 del Decreto 1077 de 2015 en lo relacionado con la Gestión Comunitaria del Agua y el Saneamiento Básico",
+      "issuingEntity": "Presidencia de la República / Ministerio de Vivienda, Ciudad y Territorio",
+      "verifiedUrls": [
+        "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=263636",
+        "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=190598"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 2.3.8.2.2, 2.3.8.2.6, 2.3.8.2.7, 2.3.8.3.1",
+      "independentUrl": "https://normas.cra.gov.co/Gestor/Docs/decreto_0960_2025.htm"
+    },
+    {
+      "id": "src-ley-2294-2023",
+      "title": "Ley 2294 de 2023",
+      "issuingEntity": "Congreso",
+      "verifiedUrls": [
+        "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_2294_2023.htm"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Art. 274, numeral 4",
+      "independentUrl": "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_2294_2023.htm"
+    },
+    {
+      "id": "src-sui-rups-orientacion",
+      "title": "Preguntas frecuentes y actualización del RUPS",
+      "issuingEntity": "SSPD",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/noticias/plazo-para-la-actualizacion-del-rups"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Noticia institucional de 16/01/2023, artículo 4 citado",
+      "independentUrl": "https://sui.superservicios.gov.co/noticias/plazo-para-la-actualizacion-del-rups"
+    },
+    {
+      "id": "src-sui-rups-preguntas",
+      "title": "Preguntas frecuentes del SUI",
+      "issuingEntity": "SSPD",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Preguntas-frecuentes"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Sección RUPS",
+      "independentUrl": "https://sui.superservicios.gov.co/Preguntas-frecuentes"
+    },
+    {
+      "id": "src-sui-cronograma",
+      "title": "Cronograma de reportes",
+      "issuingEntity": "SSPD",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Cronograma-de-reportes"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Página de descarga del cronograma AAA; archivo no cotejado en esta ronda",
+      "independentUrl": "https://sui.superservicios.gov.co/Cronograma-de-reportes"
+    },
+    {
+      "id": "src-sui-estado-cargues",
+      "title": "Estado general de la información cargada",
+      "issuingEntity": "SSPD",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Servicios-informativos/Empresas-prestadoras/Estado-general-de-la-informacion-cargada-por-los-prestadores-de-servicios-publicos"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Descripción del reporte de información certificada y pendiente",
+      "independentUrl": "https://sui.superservicios.gov.co/Servicios-informativos/Empresas-prestadoras/Estado-general-de-la-informacion-cargada-por-los-prestadores-de-servicios-publicos"
+    },
+    {
+      "id": "src-res-622-2020",
+      "title": "Resolución 622 de 2020",
+      "issuingEntity": "MSPS y MVCT",
+      "verifiedUrls": [
+        "https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_minsaludps_0622_2020.htm"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 2, 6, 8 y anexo técnico 3, 4, 4.5",
+      "independentUrl": "https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_minsaludps_0622_2020.htm"
+    },
+    {
+      "id": "src-ley-142-1994",
+      "title": "Ley 142 de 1994",
+      "issuingEntity": "Congreso",
+      "verifiedUrls": [
+        "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=2752"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 152–159, 128 y ss. (consulta dirigida)",
+      "independentUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=2752"
+    }
+  ]
+}

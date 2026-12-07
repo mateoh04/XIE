@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import ExcelJS from 'exceljs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -27,8 +27,8 @@ test('mantiene navegación y formularios accesibles desde 320 px hasta escritori
     await expect(time).toBeFocused()
     expect(await withinViewport(), `Registro a ${width}px`).toBe(true)
     if (width === 390) await page.screenshot({ path: testInfo.outputPath('nuevo-registro-390.png') })
-    for (const name of ['Historial', 'Informes', 'Documentos', 'Obligaciones', 'Ajustes']) {
-      if (width < 860 && ['Ajustes', 'Documentos', 'Obligaciones'].includes(name)) await nav.getByRole('link', { name: 'Más' }).click()
+    for (const name of ['Historial', 'Informes', 'Documentos', 'Obligaciones', 'Orientación', 'Ajustes']) {
+      if (width < 860 && ['Ajustes', 'Documentos', 'Obligaciones', 'Orientación'].includes(name)) await nav.getByRole('link', { name: 'Más' }).click()
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       expect(await withinViewport(), `${name} a ${width}px`).toBe(true)
@@ -84,6 +84,33 @@ test('navega y consulta la agenda ficticia sin conexión tras recargar', async (
   await expect(page.getByText('Organizar el archivo de demostración', { exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: 'Origen', exact: true }).selectOption('document')
   await expect(page.getByText('No hay eventos para estas fechas y filtros.')).toBeVisible()
+})
+
+test('consulta orientación offline, conserva el catálogo completo tras el diagnóstico y enlaza Documentos', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Consultar guías' }).click()
+  await page.getByRole('button', { name: 'Diagnóstico orientativo' }).click()
+  await page.getByRole('combobox', { name: /modalidad de prestación/ }).selectOption('unknown')
+  await expect(page.getByRole('status').filter({ hasText: '11 resultados' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reiniciar respuestas' }).click()
+  await expect(page.getByRole('combobox', { name: /modalidad de prestación/ })).toHaveValue('')
+  await page.getByRole('searchbox', { name: 'Buscar guías' }).fill('concesion')
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('distrital')
+  await expect(page.getByText('0 resultados')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('ambiental')
+  await expect(page.getByText('2 resultados')).toBeVisible()
+  await page.getByRole('link', { name: /excepción de concesión/ }).click()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Consultar excepción de concesión por caudal bajo' })).toBeVisible()
+  await expect(page.getByText('La creación de actividades requiere conexión.')).toBeVisible()
+  const step = page.getByRole('checkbox').first()
+  await step.check()
+  await page.reload()
+  await expect(step).not.toBeChecked()
+  await page.getByRole('link', { name: 'Ver en Documentos' }).click()
+  await expect(page.getByRole('combobox', { name: 'Categoría', exact: true })).toHaveValue('ambiental')
 })
 
 test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {
@@ -211,6 +238,14 @@ test('exporta PDF y Excel desde el primer acceso offline y tras recargar', async
 })
 
 test('sirve las rutas profundas y los artefactos instalables del build', async ({ page, request, browser, baseURL }) => {
+  const assets = await readdir('dist/assets')
+  const scripts = (await Promise.all(assets.filter(file => file.endsWith('.js')).map(file => readFile('dist/assets/' + file, 'utf8')))).join('\n')
+  const research = JSON.parse(await readFile('docs/research/task-009/procedures.json', 'utf8')) as {
+    procedures: { id: string; publicationStatus: string }[]
+  }
+  for (const draft of research.procedures.filter(item => item.publicationStatus === 'draft')) {
+    expect(scripts.includes(draft.id), draft.id).toBe(false)
+  }
   const manifest = await request.get('/manifest.webmanifest')
   expect(manifest.ok()).toBe(true)
   expect(await manifest.json()).toMatchObject({ name: 'XIE', display: 'standalone', start_url: '/' })
@@ -235,7 +270,7 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
   }
   const sections = hosting.headers.find(rule => rule.source.startsWith('/:section('))
   const sectionNames = sections?.source.match(/\(([^)]+)\)/)?.[1].split('|')
-  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas', 'obligaciones']))
+  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas', 'obligaciones', 'orientacion']))
   expect(sections?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
   const noWorker = await browser.newContext({ baseURL, serviceWorkers: 'block' })
   try {
@@ -244,6 +279,8 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
       ['/documentos/filtros', '/documentos/:id', 'Ejemplo de limpieza de filtros'],
       ['/mas', '/mas', 'Más'],
       ['/obligaciones', '/obligaciones', 'Obligaciones'],
+      ['/orientacion', '/orientacion', 'Orientación'],
+      ['/orientacion/proc-pqr-atencion', '/orientacion/:id', 'Organizar peticiones, quejas y recursos'],
     ]) {
       expect(hosting.rewrites).toContainEqual({ source, destination: '/index.html' })
       const entry = await noWorker.newPage()

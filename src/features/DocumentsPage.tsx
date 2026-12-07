@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Building2, ClipboardList, Droplets, FilePlus, FileText, Leaf, ShieldCheck } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useWorkspace, useWorkspacePath } from '../app/WorkspaceContext'
 import { useStatus } from '../app/Status'
 import { documentCategories, documentFields, prepareDocument, verifyDocumentContent, type DocumentCreation,
@@ -51,6 +51,7 @@ export function DocumentsPage() {
   const path = useWorkspacePath()
   const { online } = useStatus()
   const { id } = useParams()
+  const [params] = useSearchParams()
   const vault = workspace instanceof ActiveVault ? workspace : undefined
   const db = workspace.database
   const [network, setNetwork] = useState<'ready' | 'unavailable'>()
@@ -59,7 +60,10 @@ export function DocumentsPage() {
   const [editTarget, setEditTarget] = useState<string>()
   const editing = editTarget === (id ?? 'new')
   const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
+  const [category, setCategory] = useState(() => {
+    const selected = params.get('categoria') ?? ''
+    return Object.hasOwn(documentCategories, selected) ? selected : ''
+  })
   const [status, setStatus] = useState('active')
   const [availability, setAvailability] = useState('')
   const action = useRef<AbortController | null>(null)

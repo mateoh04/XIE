@@ -25,7 +25,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-009 | Orientación y procedimientos administrativos | Siguiente incremento, pendiente de inicio |
+| TASK-009 | Orientación y procedimientos administrativos | Implementado en rama de revisión. Validación física alojada pendiente. [Alcance](administrative-guidance.md) |
 | TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Propuesto |
 | TASK-011 | Validación de usabilidad con gestores reales | Propuesto |
 | TASK-012 | Correcciones finales y preparación del piloto | Propuesto. Incluye las mejoras visuales pendientes del calendario. [Seguimiento](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012) |
