@@ -1,0 +1,407 @@
+{
+  "schemaVersion": "2.0.0",
+  "project": "XIE - TASK-009",
+  "verificationCutoffDate": "2026-12-06",
+  "sources": [
+    {
+      "id": "src-decreto-0960-2025",
+      "title": "Decreto 0960 del 1 de septiembre de 2025 — Por el cual se reglamenta parcialmente el artículo 274 de la Ley 2294 de 2023 y se subroga el Título 8 de la Parte 3 del Libro 2 del Decreto 1077 de 2015 en lo relacionado con la Gestión Comunitaria del Agua y el Saneamiento Básico",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Presidencia de la República / Ministerio de Vivienda, Ciudad y Territorio",
+      "publicationDate": "2025-09-01",
+      "attachedFile": "decreto-0960-del-1-de-septiembre-de-2025-2.pdf",
+      "consultationLevel": "consultada_integramente",
+      "pagesConsulted": "1-21 (completo)",
+      "legalValidityStatus": "vigente_verificada_externamente",
+      "validityNotes": "Verificado al 6 de diciembre de 2026 en Función Pública (Vigencias: 0 modificaciones/derogatorias) y SISJUR Bogotá. Reglamentado parcialmente en 2026 por Res. MVCT 0551, 0552, 0475, 0867 y Res. CRA 1038.",
+      "verifiedUrls": [
+        "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=263636",
+        "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=190598"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 2.3.8.2.2, 2.3.8.2.6, 2.3.8.2.7, 2.3.8.3.1",
+      "independentUrl": "https://normas.cra.gov.co/Gestor/Docs/decreto_0960_2025.htm"
+    },
+    {
+      "id": "src-guia-sdht-2022",
+      "title": "Guía práctica para la gestión y operación de acueductos comunitarios",
+      "sourceType": "guia_historica_distrital",
+      "issuingEntity": "Secretaría Distrital del Hábitat (SDHT) de Bogotá D.C.",
+      "publicationDate": "2022-10-31",
+      "attachedFile": "AF-GUIA PARA ACUEDUCTOS-27-10.pdf",
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "1-16 (portada, créditos, índice pp. 5-9, Introducción pp. 10-11 y Sección I pp. 12-16 truncada; Secciones II a VII no extraídas)",
+      "legalValidityStatus": "informacion_historica_orientadora",
+      "validityNotes": "Documento orientador de octubre de 2022, previo a la Ley 2294/2023, al Decreto 0960/2025 y a las resoluciones MVCT/CRA de 2026. No debe usarse como prueba de vigencia normativa actual.",
+      "verifiedUrls": [
+        "https://habitatbogota.gov.co/sites/default/files/documents/2024-11/AF-GUIA%20PARA%20ACUEDUCTOS-27-10.pdf",
+        "https://habitatbogota.gov.co/transparencia/informacion-especifica-grupos-interes/guia-practica-gestion-operacion-acueductos-comunitarios"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-sspd-20181000120515",
+      "title": "Resolución SSPD 20181000120515 del 25 de septiembre de 2018 — Reglamentación de inscripción, actualización y cancelación del RUPS",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Superintendencia de Servicios Públicos Domiciliarios (SSPD)",
+      "publicationDate": "2018-09-25",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Extractos oficiales de arts. 1, 2 (par. 4), 4 (num. 1), 7, 8, 10 y 11 en SISJUR y Normograma SSPD",
+      "legalValidityStatus": "vigente_con_tension_reglamentaria_pendiente",
+      "validityNotes": "Confirmada en aplicación en Boletín RUPS SSPD (junio 2025) y referenciada en Concepto SSPD 135 de 2026. Pendiente lectura íntegra de anexos de documentos soporte y monitoreo de eventual acto de simplificación del RUPS para gestores comunitarios.",
+      "verifiedUrls": [
+        "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=81104",
+        "https://normograma.superservicios.gov.co/NORMOGRAMA/compilacion/docs/resolucion_superservicios_120515_2018.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-boletin-rups-sspd-2025",
+      "title": "Boletín informativo — Actualización del Registro Único de Prestadores de Servicios Públicos (RUPS) a 30 de junio de 2025",
+      "sourceType": "documento_institucional",
+      "issuingEntity": "Superintendencia de Servicios Públicos Domiciliarios (SSPD)",
+      "publicationDate": "2025-06-30",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Página 1 (extracto oficial)",
+      "legalValidityStatus": "referencia_operativa_verificada",
+      "validityNotes": "Confirma la aplicación vigente del art. 4 de la Resolución SSPD 20181000120515 de 2018 y las fechas límite del 28 de febrero y 30 de marzo.",
+      "verifiedUrls": [
+        "https://www.superservicios.gov.co/sites/default/files/inline-files/Actualizacion-del-Registro-Unico-de-Prestadores-de-Servicios-Publicos-RUPS-30-junio-2025.pdf"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-concepto-sspd-135-2026",
+      "title": "Concepto 135 de 2026 SSPD — Esquemas diferenciales de reporte al RUPS (Gestores comunitarios del servicio público domiciliario de acueducto)",
+      "sourceType": "concepto_juridico_oficial",
+      "issuingEntity": "Superintendencia de Servicios Públicos Domiciliarios (SSPD)",
+      "publicationDate": "2026-01-01",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Extracto en Gestor Normativo CRA (actualización 15 nov. 2026); fecha exacta de expedición en 2026 pendiente de verificar en el texto completo",
+      "legalValidityStatus": "criterio_orientador_verificado",
+      "validityNotes": "Confirma discusión jurídica vigente en 2026 sobre el mandato de simplificación del RUPS del art. 2.3.8.2.9 del Decreto 0960 de 2025.",
+      "verifiedUrls": [
+        "https://normas.cra.gov.co/gestor/docs/concepto_superservicios_0000135_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-sspd-20241000389885",
+      "title": "Resolución SSPD 20241000389885 del 25 de julio de 2024 — Formulario Información Subsidio Comunitario",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Superintendencia de Servicios Públicos Domiciliarios (SSPD)",
+      "publicationDate": "2024-07-25",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Encabezado y objeto oficial en PDF SSPD y SISJUR",
+      "legalValidityStatus": "vigencia_parcialmente_verificada",
+      "validityNotes": "Confirmado que regula el reporte de información del subsidio comunitario (no la inscripción general en el RUPS). Pendiente leer texto completo y verificar si fue modificada tras la Res. MVCT 0552 de 2026.",
+      "verifiedUrls": [
+        "https://www.superservicios.gov.co/system/files/2024-07/Resolucion-20241000389885.pdf",
+        "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=160562"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Objeto de la resolución; requisitos y transición pendientes",
+      "independentUrl": "https://gestornormativo.creg.gov.co/gestor/entorno/docs/resolucion_superservicios_389885_2024.htm"
+    },
+    {
+      "id": "src-res-mvct-0552-2026",
+      "title": "Resolución MVCT 0552 del 5 de agosto de 2026 — Condiciones y requisitos para el otorgamiento, aplicación y seguimiento del subsidio comunitario en acueducto",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT)",
+      "publicationDate": "2026-08-05",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Fragmentos oficiales de arts. 4, 5, 6, 7 y 11 y p. 8 de 16 (Diario Oficial No. 53.584 del 10 de agosto de 2026)",
+      "legalValidityStatus": "vigente_verificada_externamente",
+      "validityNotes": "Reglamenta arts. 2.3.8.3.10 a 2.3.8.3.12 del Decreto 1077 de 2015 (subrogado por Decreto 0960 de 2025). Fija tope 2026 de $16.608/suscriptor/mes (80% estrato 1 / 50% estrato 2). Lectura íntegra de arts. 5 y 6 pendiente.",
+      "verifiedUrls": [
+        "https://www.minvivienda.gov.co/sites/default/files/normativa/res-0552-2026-mvct.pdf",
+        "https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0552_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-mvct-0551-2026",
+      "title": "Resolución MVCT 0551 del 5 de agosto de 2026 — Condiciones básicas de funcionamiento de la Mesa de Gestión Comunitaria del Agua y el Saneamiento Básico",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT)",
+      "publicationDate": "2026-08-05",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Extracto en Gestor Normativo CRA (funciones, integrantes y sesiones)",
+      "legalValidityStatus": "vigente_verificada_externamente",
+      "validityNotes": "Desarrolla el parágrafo del artículo 2.3.8.1.5 del Decreto 1077 de 2015 (Decreto 0960 de 2025).",
+      "verifiedUrls": [
+        "https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0551_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-cra-1038-2026",
+      "title": "Resolución CRA 1038 del 30 de junio de 2026 — Nuevo Marco Tarifario para Gestores Comunitarios y Pequeños Prestadores de acueducto y/o alcantarillado",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Comisión de Regulación de Agua Potable y Saneamiento Básico (CRA)",
+      "publicationDate": "2026-06-30",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Referencia oficial en Gestor Normativo CRA (Diario Oficial No. 53.540)",
+      "legalValidityStatus": "expedida_aplicacion_desde_2027_01_01",
+      "validityNotes": "Expedida el 30 de junio de 2026; según comunicado y guía oficial de la CRA, inicia su aplicación el 1 de enero de 2027. Pendiente consulta íntegra del articulado.",
+      "verifiedUrls": [
+        "https://normas.cra.gov.co/gestor/docs/resolucion_cra_1038_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-guia-cra-1038-2026",
+      "title": "Guía de aplicación de la Resolución CRA 1038 de 2026 para Gestores Comunitarios de acueducto y/o alcantarillado",
+      "sourceType": "guia_oficial_vigente",
+      "issuingEntity": "Comisión de Regulación de Agua Potable y Saneamiento Básico (CRA)",
+      "publicationDate": "2026-11-04",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Extractos oficiales de pp. 2, 4-12",
+      "legalValidityStatus": "vigente_verificada_externamente",
+      "validityNotes": "Confirma libertad vigilada, presupuesto anual de Junta Directiva, aprobación tarifaria por Asamblea General como Entidad Tarifaria Local, mínimo vital transitorio de 50 L/persona/día e indicadores simplificados (continuidad, ISGP).",
+      "verifiedUrls": [
+        "https://www.cra.gov.co/sites/default/files/2026-11/Guia_aplicacion_Resolucion_CRA_1038-de_2026_Gestores_Comunitarios.pdf",
+        "https://www.cra.gov.co/prensa/noticias/conoce-aqui-guia-implementacion-resolucion-cra-1038-2026-los-pequenos-prestadores-los-servicios"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-mvct-0475-2026",
+      "title": "Resolución MVCT 0475 de 2026 (referenciada en relación con el Programa Municipal de Fortalecimiento Comunitario - PMFC)",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT)",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Solo fragmento de considerandos en Gestor Normativo CRA",
+      "legalValidityStatus": "pendiente_verificacion_integra",
+      "validityNotes": "Identificada en Gestor Normativo CRA con cita al Decreto 0960 de 2025 y al PMFC. Requiere lectura directa del texto íntegro.",
+      "verifiedUrls": [
+        "https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0475_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-res-mvct-0867-2026",
+      "title": "Resolución MVCT 0867 del 18 de noviembre de 2026 (referenciada en índice CRA respecto a mecanismo especial de apoyo / subsidio comunitario)",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Ministerio de Vivienda, Ciudad y Territorio (MVCT)",
+      "publicationDate": "2026-11-18",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Solo fragmentos de índice en Gestor Normativo CRA (Diario Oficial No. 53.695)",
+      "legalValidityStatus": "pendiente_verificacion_integra",
+      "validityNotes": "Los fragmentos muestran referencias tanto al mecanismo especial de apoyo como al otorgamiento de subsidio comunitario a 92 gestores; no se extraen requisitos operativos hasta leer el texto completo.",
+      "verifiedUrls": [
+        "https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0867_2026.htm"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-concepto-minambiente-274-2024",
+      "title": "Concepto MinAmbiente 230817 / 027941 — Aplicación del artículo 274 de la Ley 2294 de 2023 (PND)",
+      "sourceType": "concepto_juridico_oficial",
+      "issuingEntity": "Ministerio de Ambiente y Desarrollo Sostenible (MinAmbiente)",
+      "publicationDate": "2024-09-16",
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Extractos de preguntas y antecedentes jurídicos sobre RURH (< 1,0 L/s), PUEAA/autorización sanitaria (1,0 a 4,0 L/s) y TUA",
+      "legalValidityStatus": "criterio_orientador_anterior_a_decreto_0960",
+      "validityNotes": "Útil como antecedente interpretativo del art. 274 de la Ley 2294 de 2023; debe leerse en armonía con la reglamentación posterior del art. 2.3.8.2.6 del Decreto 0960 de 2025.",
+      "verifiedUrls": [
+        "https://www.minambiente.gov.co/wp-content/uploads/2024/09/concep_230817_027941-APLICACION-ARTICULO-274-LEY-2294-23-PND.pdf"
+      ],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-pendientes-no-consultadas",
+      "title": "Conjunto de fuentes normativas y formularios identificados como pendientes de consulta directa",
+      "sourceType": "registro_vacios",
+      "issuingEntity": "Múltiples entidades (MinAmbiente, CAR, MinSalud, MVCT, DIAN, SDHT Bogotá)",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "no_consultada",
+      "pagesConsulted": "Ninguna",
+      "legalValidityStatus": "pendiente_verificacion",
+      "validityNotes": "Incluye: Decreto 1076/2015, Decreto 1575/2007, Res. 2115/2007, Res. 1257/2018 (PUEAA), Res. MVCT 487/2017 (SINAS), Decretos Distritales 485/2011, 552/2011 y 064/2012, Res. SDHT 047/2022, normativa operativa DIAN art. 23 ET y URLs directas de formularios (FUN concesión, RURH territorial, anexos Res. 0552/2026).",
+      "verifiedUrls": [],
+      "independentReviewStatus": "pending",
+      "independentReviewDate": null
+    },
+    {
+      "id": "src-ley-2294-2023",
+      "title": "Ley 2294 de 2023",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Congreso",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Art. 274, numeral 4",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_2294_2023.htm"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Art. 274, numeral 4",
+      "independentUrl": "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_2294_2023.htm"
+    },
+    {
+      "id": "src-sui-rups-orientacion",
+      "title": "Preguntas frecuentes y actualización del RUPS",
+      "sourceType": "documento_institucional",
+      "issuingEntity": "SSPD",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Noticia institucional de 16/01/2023, artículo 4 citado",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/noticias/plazo-para-la-actualizacion-del-rups"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Noticia institucional de 16/01/2023, artículo 4 citado",
+      "independentUrl": "https://sui.superservicios.gov.co/noticias/plazo-para-la-actualizacion-del-rups"
+    },
+    {
+      "id": "src-sui-rups-preguntas",
+      "title": "Preguntas frecuentes del SUI",
+      "sourceType": "documento_institucional",
+      "issuingEntity": "SSPD",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Sección RUPS",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Preguntas-frecuentes"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Sección RUPS",
+      "independentUrl": "https://sui.superservicios.gov.co/Preguntas-frecuentes"
+    },
+    {
+      "id": "src-sui-cronograma",
+      "title": "Cronograma de reportes",
+      "sourceType": "documento_institucional",
+      "issuingEntity": "SSPD",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Página de descarga del cronograma AAA; archivo no cotejado en esta ronda",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Cronograma-de-reportes"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Página de descarga del cronograma AAA; archivo no cotejado en esta ronda",
+      "independentUrl": "https://sui.superservicios.gov.co/Cronograma-de-reportes"
+    },
+    {
+      "id": "src-sui-estado-cargues",
+      "title": "Estado general de la información cargada",
+      "sourceType": "documento_institucional",
+      "issuingEntity": "SSPD",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Descripción del reporte de información certificada y pendiente",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://sui.superservicios.gov.co/Servicios-informativos/Empresas-prestadoras/Estado-general-de-la-informacion-cargada-por-los-prestadores-de-servicios-publicos"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Descripción del reporte de información certificada y pendiente",
+      "independentUrl": "https://sui.superservicios.gov.co/Servicios-informativos/Empresas-prestadoras/Estado-general-de-la-informacion-cargada-por-los-prestadores-de-servicios-publicos"
+    },
+    {
+      "id": "src-res-622-2020",
+      "title": "Resolución 622 de 2020",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "MSPS y MVCT",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Arts. 2, 6, 8 y anexo técnico 3, 4, 4.5",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_minsaludps_0622_2020.htm"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 2, 6, 8 y anexo técnico 3, 4, 4.5",
+      "independentUrl": "https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_minsaludps_0622_2020.htm"
+    },
+    {
+      "id": "src-ley-142-1994",
+      "title": "Ley 142 de 1994",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "Congreso",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Arts. 152–159, 128 y ss. (consulta dirigida)",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=2752"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Arts. 152–159, 128 y ss. (consulta dirigida)",
+      "independentUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=2752"
+    },
+    {
+      "id": "src-decreto-0776-2025",
+      "title": "Decreto 776 de 2025",
+      "sourceType": "norma_nacional",
+      "issuingEntity": "MVCT",
+      "publicationDate": null,
+      "attachedFile": null,
+      "consultationLevel": "consultada_parcialmente",
+      "pagesConsulted": "Marco nacional del mínimo vital; implementación distrital pendiente",
+      "legalValidityStatus": "alcance_consultado_no_dictamen_integral",
+      "validityNotes": "Consulta dirigida de apartados relevantes; no certifica vigencia integral ni aplicabilidad individual.",
+      "verifiedUrls": [
+        "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=188913"
+      ],
+      "independentReviewStatus": "relevant_sections_checked",
+      "independentReviewDate": "2026-12-06",
+      "independentReference": "Marco nacional del mínimo vital; implementación distrital pendiente",
+      "independentUrl": "https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=188913"
+    }
+  ],
+  "catalogStatus": "partial_independent_review",
+  "verificationNote": "Los campos originales de Gemini se conservan como antecedentes; solo independentReviewStatus y independentReference describen la revisión independiente de esta ronda."
+}
