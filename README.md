@@ -38,6 +38,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 - Aplicación instalable con navegación sin conexión y actualizaciones confirmadas.
 - Informes internos por PTAP y periodo, con PDF resumido o detallado, Excel consolidado y entrega offline tras preparar el archivo. [Informes](docs/reporting.md)
 
+**Orientación** incluye once guías consultables sin conexión, con búsqueda, listas temporales y un diagnóstico orientativo. [Alcance y actualización del catálogo](docs/administrative-guidance.md)
+
 ## Verificación manual sin conexión
 
 1. Ejecuta `npm run build` y `npm run preview`. Abre la dirección indicada en Chromium.

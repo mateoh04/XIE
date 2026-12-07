@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, ClipboardList, Droplet, Ellipsis, FileText, FolderOpen, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
+import { BookOpen, CalendarDays, ClipboardList, Droplet, Ellipsis, FileText, FolderOpen, House, Settings as SettingsIcon, Wifi, WifiOff } from 'lucide-react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Dashboard, History, Settings } from '../features/Overview'
 import { RecordPage } from '../features/RecordPage'
@@ -9,6 +9,7 @@ import { ConflictPage } from '../features/ConflictPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { DocumentsPage } from '../features/DocumentsPage'
 import { ObligationsPage } from '../features/ObligationsPage'
+import { GuidancePage } from '../features/guidance/GuidancePage'
 import { useStatus } from './Status'
 import { useWorkspace, useWorkspacePath } from './WorkspaceContext'
 
@@ -40,6 +41,7 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
     { path: '/informes', title: 'Informes', icon: FileText },
     { path: '/documentos', title: 'Documentos', icon: FolderOpen, visibility: 'desktop-nav' },
     { path: '/obligaciones', title: 'Obligaciones', icon: CalendarDays, visibility: 'desktop-nav' },
+    { path: '/orientacion', title: 'Orientación', icon: BookOpen, visibility: 'desktop-nav' },
     { path: '/ajustes', title: 'Ajustes', icon: SettingsIcon, visibility: 'desktop-nav' },
     { path: '/mas', title: 'Más', icon: Ellipsis, visibility: 'mobile-nav' },
   ]
@@ -78,9 +80,11 @@ export function WorkspaceView({ controls, syncPanel }: { controls?: ReactNode; s
           <Route path="informes" element={<ReportsPage key={[identity?.userId, organization.id, plant.id].join('/')} scope={scope} />} />
           <Route path="documentos/:id?" element={<DocumentsPage key={organization.id} />} />
           <Route path="obligaciones" element={<ObligationsPage key={organization.id} />} />
+          <Route path="orientacion/:id?" element={<GuidancePage />} />
           <Route path="mas" element={<><h1>Más</h1><div className="actions">
             <Link className="button-secondary button" to={workspacePath('/documentos') + suffix}><FolderOpen size={19} />Documentos</Link>
             <Link className="button-secondary button" to={workspacePath('/obligaciones') + suffix}><CalendarDays size={19} />Obligaciones</Link>
+            <Link className="button-secondary button" to={workspacePath('/orientacion') + suffix}><BookOpen size={19} />Orientación</Link>
             <Link className="button-secondary button" to={workspacePath('/ajustes') + suffix}><SettingsIcon size={19} />Ajustes</Link>
           </div></>} />
           <Route path="registro/nuevo" element={<LogFormPage key={plant.id} scope={scope} />} />
