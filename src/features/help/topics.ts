@@ -38,7 +38,7 @@ export const helpTopics: HelpTopic[] = [
     id: 'informes', title: 'Informes', summary: 'Genera un PDF resumido o detallado y Excel, incluso sin conexión.',
     sections: [
       ['Generar y guardar', 'En Informes, verifica la planta y elige el período. En Modalidad de PDF elige Informe resumido o Informe detallado y pulsa Exportar PDF, o usa Exportar Excel. Selecciona Descargar archivo y, si el dispositivo lo admite, Compartir archivo.'],
-      ['Confirmados y provisionales', 'Un informe provisional puede incluir registros pendientes o en revisión. Revisa los estados del período y, si necesitas reflejar confirmaciones remotas, sincroniza y genera el archivo de nuevo. Los informes son internos y no sustituyen reportes oficiales ni certifican la calidad del agua.'],
+      ['Confirmados y provisionales', 'El informe incluye registros confirmados. Si eliges explícitamente incluir pendientes sin conflicto, el informe se marca como PROVISIONAL cuando los contiene. Los registros con conflictos o que requieren revisión se excluyen. Para reflejar nuevas confirmaciones remotas, sincroniza y genera el archivo de nuevo. Los informes son internos y no sustituyen reportes oficiales ni certifican la calidad del agua.'],
     ],
   },
   {
