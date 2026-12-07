@@ -199,6 +199,7 @@ export function ObligationsPage() {
       <div className="section-header"><h2>Resumen de la organización</h2></div>
       <dl className="values">
         <div><dt>Pendientes</dt><dd>{events.filter(item => !['archived', 'completed'].includes(item.temporal)).length}</dd></div>
+        <div><dt>Vence hoy</dt><dd>{events.filter(item => item.temporal === 'today').length}</dd></div>
         <div><dt>Próximas a vencer</dt><dd>{events.filter(item => item.temporal === 'soon').length}</dd></div>
         <div><dt>Vencidas</dt><dd>{events.filter(item => item.temporal === 'overdue').length}</dd></div>
         <div><dt>Completadas</dt><dd>{events.filter(item => item.temporal === 'completed').length}</dd></div>
@@ -219,8 +220,11 @@ export function ObligationsPage() {
             : <span key={index} aria-hidden="true" />
         })}
       </div>
-      <button type="button" className="button-secondary" onClick={() => { setMonth(today.slice(0, 7)); setDay(today) }}>Hoy</button>
-      {day && <button type="button" className="button-secondary" onClick={() => setDay('')}>Ver todo el mes</button>}
+      <div className="actions calendar-view">
+        <button type="button" className="button-secondary" aria-pressed={day === today}
+          onClick={() => { setMonth(today.slice(0, 7)); setDay(today) }}>Hoy</button>
+        <button type="button" className="button-secondary" aria-pressed={!day} onClick={() => setDay('')}>Ver todo el mes</button>
+      </div>
     </section>
     <section className="card">
       <h2>Agenda{day ? ' · ' + dateText.format(asCivil(day)) : ''}</h2>
@@ -238,11 +242,14 @@ export function ObligationsPage() {
         const manual = activities.find(item => event.source === 'manual' && item.id === event.id)
         return <li key={key}>
           <strong>{event.title}</strong>
-          <span>{dateText.format(asCivil(event.date))} · {labels[event.temporal]}</span>
+          <span>{dateText.format(asCivil(event.date))}</span>
+          <small className="calendar-state" data-state={event.temporal}>{labels[event.temporal]}</small>
           <small>{documentCategories[event.category]} · {event.source === 'document' ? 'Vencimiento documental' : 'Actividad manual'}</small>
           {names(event.aqueductId, event.plantId) && <small>{names(event.aqueductId, event.plantId)}</small>}
           {event.source === 'document' ? <Link to={path('/documentos/' + event.id)}>Abrir documento</Link>
-            : <button className="button-secondary" aria-expanded={details === key} onClick={() => setDetails(details === key ? '' : key)}>Ver detalle</button>}
+            : <button className="button-secondary" aria-expanded={details === key} onClick={() => setDetails(details === key ? '' : key)}>
+              {details === key ? 'Ocultar detalle' : 'Ver detalle'}
+            </button>}
           {details === key && event.source === 'manual' && <>
             <p>{manual?.description || (!vault ? 'Actividad ficticia de la demostración.' : 'Sin descripción.')}</p>
             {manual?.responsible && <p>Responsable declarado · {manual.responsible}</p>}

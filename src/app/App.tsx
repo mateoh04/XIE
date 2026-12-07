@@ -1,10 +1,11 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { useMatch } from 'react-router'
+import { Link, Route, Routes, useLocation, useMatch } from 'react-router'
 import { db } from '../infrastructure/database'
 import { initialize } from '../infrastructure/seed'
 import { StatusProvider } from './Status'
 import { WorkspaceContext } from './WorkspaceContext'
 import { WorkspaceView } from './WorkspaceView'
+import { HelpPage } from '../features/help/HelpPage'
 
 const Account = lazy(() => import('../features/Account'))
 
@@ -21,9 +22,18 @@ export class ReadBoundary extends Component<{ children: ReactNode }, { failed: b
 
 export function App() {
   const account = useMatch('/acceso/*')
+  const help = useMatch('/ayuda/:topicId?')
+  const { search } = useLocation()
   return <StatusProvider>{account ? <ReadBoundary><Suspense fallback={<main role="status">Cargando acceso…</main>}>
     <Account />
-  </Suspense></ReadBoundary> : <DemoApp />}</StatusProvider>
+  </Suspense></ReadBoundary> : help ? <Routes>
+    <Route path="/ayuda/:topicId?" element={<main className="access-page">
+      <nav className="actions" aria-label="Acceso a XIE">
+        <Link to={'/' + search}>Inicio</Link><Link to="/acceso">Acceso de organizaciones</Link>
+      </nav>
+      <HelpPage base="/ayuda" />
+    </main>} />
+  </Routes> : <DemoApp />}</StatusProvider>
 }
 
 const demoWorkspace = { database: db, commit: <T,>(write: () => Promise<T>) => write() }
