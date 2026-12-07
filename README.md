@@ -38,7 +38,7 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 - Aplicación instalable con navegación sin conexión y actualizaciones confirmadas.
 - Informes internos por PTAP y periodo, con PDF resumido o detallado, Excel consolidado y entrega offline tras preparar el archivo. [Informes](docs/reporting.md)
 
-**Orientación** incluye once guías consultables sin conexión, con búsqueda, listas temporales y un diagnóstico orientativo. [Alcance y actualización del catálogo](docs/administrative-guidance.md)
+**Orientación** incluye once guías consultables sin conexión, con búsqueda, listas temporales y un diagnóstico orientativo. El responsable comunicó una validación física inicial satisfactoria del módulo desplegado, incluida la consulta sin conexión en iPhone. [Alcance y actualización del catálogo](docs/administrative-guidance.md) · [Validación de TASK-009](docs/validation/hosted-administrative-guidance-2026-12-06.md)
 
 ## Verificación manual sin conexión
 

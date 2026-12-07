@@ -80,6 +80,10 @@ Quedan pendientes, sin bloquear el siguiente incremento, el truncamiento de nomb
 
 Quedan pendientes los indicadores de estado con texto y color, el contador **Vence hoy**, la separación de **Hoy** y **Ver todo el mes**, el resumen accesible de vencidas de meses anteriores, los datos de versión y fechas en el detalle, y la etiqueta **Ocultar detalle** al expandir. BUG-002 sigue abierto. [Validación del calendario](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012)
 
+## Mejora visual de Orientación pendiente de TASK-012
+
+En iPhone, las casillas se superponen con la numeración de los pasos de preparación y se desalinean con textos de varias líneas. El responsable no comunicó fallos funcionales. Se propone una fila por paso, con casilla, numeración y texto alineados, y un contador de progreso temporal. [Validación de Orientación](validation/hosted-administrative-guidance-2026-12-06.md#mejora-visual-pendiente-de-task-012)
+
 ## TECH-001 — Advertencias de dependencias
 
 - **Prioridad propuesta** Media.
