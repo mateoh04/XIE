@@ -10,8 +10,8 @@ Los nueve temas cubren primeros pasos, instalación, bitácora PTAP, trabajo sin
 
 Abre XIE con conexión en el navegador o en la aplicación instalada que vayas a usar y espera **Lista para usar sin conexión**. Si trabajarás con una organización, habilita y verifica su espacio protegido antes de desconectarte. La instalación depende del navegador y del sistema.
 
-- En iPhone, abre Safari y usa **Compartir** y **Agregar a pantalla de inicio**. Activa **Abrir como app web** si aparece esa opción. [Soporte de Apple](https://support.apple.com/guide/iphone/iphea86e5236/ios)
-- En Android o computador, usa la opción de instalación del navegador compatible si está disponible. [Ayuda de Chrome en Android](https://support.google.com/chrome/answer/9658361?co=GENIE_PLATFORM%3DAndroid&hl=es) · [Ayuda de Chrome en computador](https://support.google.com/chrome/answer/9658361?hl=es)
+- En iPhone, abre Safari y usa **Compartir** y **Agregar a pantalla de inicio**. Activa **Abrir como app web** si aparece esa opción. [Soporte de Apple](https://support.apple.com/es-mx/guide/iphone/iphea86e5236/ios)
+- En Android o computador, usa la opción de instalación del navegador compatible si está disponible. [Ayuda de Chrome en Android](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=Es) · [Ayuda de Chrome en computador](https://support.google.com/chrome/answer/9658361?hl=es)
 
 ## Mantenimiento
 
