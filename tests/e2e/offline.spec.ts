@@ -125,14 +125,18 @@ test('consulta orientación offline, conserva el catálogo completo tras el diag
   await expect(page.getByRole('combobox', { name: 'Categoría', exact: true })).toHaveValue('ambiental')
 })
 
-test('consulta Ayuda desde Inicio, navegación y Acceso, y recarga el tema sin conexión', async ({ page, context }) => {
+test('consulta Ayuda desde Inicio, navegación y Acceso, y recarga el tema sin conexión', async ({ page, context, isMobile }) => {
   await page.goto('/')
   await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
   await page.getByRole('link', { name: 'Consultar Ayuda' }).click()
   await expect(page.getByRole('heading', { name: 'Ayuda', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Inicio', exact: true }).click()
-  const more = page.getByRole('link', { name: 'Más', exact: true })
-  if (await more.isVisible()) await more.click()
+  const navigation = page.getByRole('navigation', { name: 'Navegación principal' })
+  await expect(navigation.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page')
+  if (isMobile) {
+    await navigation.getByRole('link', { name: 'Más', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Más', exact: true })).toBeVisible()
+  }
   await page.getByRole('link', { name: 'Ayuda', exact: true }).click()
   await page.getByRole('link', { name: 'Acceso de organizaciones' }).click()
   await page.getByRole('link', { name: 'Ayuda', exact: true }).click()
