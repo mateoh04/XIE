@@ -139,12 +139,26 @@
   .document-form { scroll-margin-top:.75rem }
   .guidance-notice { border-inline-start:3px solid var(--water); padding:.55rem .75rem; background:var(--tint); border-radius:.4rem }
   .guidance-external { display:inline-flex; align-items:center; gap:.4rem; min-height:44px }
+  .guidance-checklist { list-style:none; padding:0; display:grid; gap:.4rem }
+  .guidance-checklist label:has(> input[type=checkbox]) {
+    display:grid; grid-template-columns:auto auto minmax(0,1fr); align-items:start;
+    padding:.65rem; border:1px solid var(--line); border-radius:.55rem;
+  }
+  .guidance-checklist input { margin-block-start:.13em }
+  .guidance-checklist label:has(:checked) { background:var(--tint); border-color:var(--moss) }
+  .help-topic > section + section { margin-block-start:1rem; padding-block-start:1rem; border-block-start:1px solid var(--line) }
   .calendar-header { margin-block:1rem .65rem }
   .calendar-header button { padding-inline:.65rem }
   .calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; gap:.15rem; margin-block:.65rem }
   .calendar-days button { padding:0; min-width:0; flex-direction:column; gap:0; border:1px solid var(--line); font-size:.9rem }
   .calendar-days button small { font-size:.65rem; line-height:1 }
-  .calendar-days button[aria-pressed="true"] { background:var(--forest); color:white }
+  :is(.calendar-days,.calendar-view) button[aria-pressed="true"] { background:var(--forest); color:white }
+  .parameter-list .calendar-state { justify-self:start; width:fit-content; padding:.15rem .5rem; border-radius:.5rem; background:var(--tint); color:var(--forest); font-weight:650 }
+  .calendar-state[data-state="overdue"] { background:#fbe4df; color:#792d24 }
+  .calendar-state[data-state="today"] { background:#f5dfb2; color:#634112 }
+  .calendar-state[data-state="soon"] { background:#fff4d9; color:#684714 }
+  .calendar-state[data-state="future"] { background:#e6eff4; color:var(--water) }
+  .calendar-state[data-state="archived"] { background:#ecefee; color:var(--ink) }
   .empty { padding:.65rem 0; color:var(--muted) }
   legend { padding:0 .4rem; font-weight:750; color:var(--forest) }
   .reading { display:grid; align-content:start; gap:.65rem }

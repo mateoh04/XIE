@@ -40,6 +40,8 @@ También puedes ejecutar las pruebas con una instalación local de Chrome o Edge
 
 **Orientación** incluye once guías consultables sin conexión, con búsqueda, listas temporales y un diagnóstico orientativo. El responsable comunicó una validación física inicial satisfactoria del módulo desplegado, incluida la consulta sin conexión en iPhone. [Alcance y actualización del catálogo](docs/administrative-guidance.md) · [Validación de TASK-009](docs/validation/hosted-administrative-guidance-2026-12-06.md)
 
+**Ayuda** reúne nueve temas disponibles sin conexión una vez preparada la PWA. TASK-010 cierra el alcance funcional previsto para la demo académica. Su validación física está pendiente. [Centro de ayuda](docs/help-center.md) · [Entrega académica](docs/academic-delivery.md)
+
 ## Verificación manual sin conexión
 
 1. Ejecuta `npm run build` y `npm run preview`. Abre la dirección indicada en Chromium.

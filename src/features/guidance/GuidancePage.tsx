@@ -119,11 +119,12 @@ function ProcedureDetail({ procedure }: { procedure: Procedure }) {
     <section className="card">
       <h2>Pasos de preparación</h2>
       <p>La lista es temporal y sirve para organizar la preparación.</p>
-      <ol>{procedure.steps.map((step, index) => <li key={index}>
+      <p role="status">{checkedSteps.length} de {procedure.steps.length} pasos marcados</p>
+      <ol className="guidance-checklist" role="list">{procedure.steps.map((step, index) => <li key={index}>
         <label><input type="checkbox" autoComplete="off" checked={checkedSteps.includes(index)} onChange={event => {
           const checked = event.target.checked
           setCheckedSteps(previous => checked ? [...previous, index] : previous.filter(item => item !== index))
-        }} />{step}</label>
+        }} /><span aria-hidden="true">{index + 1}.</span><span>{step}</span></label>
       </li>)}</ol>
     </section>
     <section className="card">

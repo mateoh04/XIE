@@ -19,6 +19,7 @@
 | TASK-007.1 | Corrección de BUG-003 y ajustes documentales | Implementado y desplegado. Validación física inicial satisfactoria de la conservación del vínculo al editar y archivar. [Evidencia](validation/hosted-document-management-2026-12-06.md#bug-003-y-auditoría-del-documento) |
 | TASK-008 | Calendario de obligaciones | Implementado y desplegado. Validación física inicial satisfactoria comunicada. [Evidencia](validation/hosted-obligations-calendar-2026-12-06.md) |
 | TASK-009 | Orientación y procedimientos administrativos | Implementado y desplegado. Validación física inicial satisfactoria comunicada. [Evidencia](validation/hosted-administrative-guidance-2026-12-06.md) |
+| TASK-010 | Centro de ayuda offline, documentación de entrega y ajustes visuales puntuales | Implementado. Último incremento funcional de la demo académica. Validación física pendiente. [Entrega](academic-delivery.md) |
 
 Consulta el alcance y las comprobaciones pendientes en el [informe de validación inicial](validation/initial-hosted-demo-2026-12-05.md). El [registro de incidencias](known-issues.md) conserva BUG-001 y las mejoras de experiencia móvil y mantenimiento técnico.
 
@@ -26,8 +27,7 @@ Consulta el alcance y las comprobaciones pendientes en el [informe de validació
 
 | Tarea | Alcance | Estado |
 | --- | --- | --- |
-| TASK-010 | Centro de ayuda offline, manual ilustrado, guía rápida y manual técnico | Siguiente incremento |
-| TASK-011 | Validación de usabilidad con gestores reales | Propuesto |
-| TASK-012 | Correcciones finales y preparación del piloto | Propuesto. Incluye las mejoras visuales del calendario y de Orientación. [Calendario](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012) · [Orientación](validation/hosted-administrative-guidance-2026-12-06.md#mejora-visual-pendiente-de-task-012) |
+| TASK-011 | Validación de usabilidad con gestores reales | Trabajo futuro |
+| TASK-012 | Correcciones finales y preparación del piloto | Trabajo futuro. [Seguimiento](known-issues.md#mejoras-visuales-del-calendario) |
 
 La regresión de BUG-001 está incorporada en TASK-006. Las verificaciones físicas pendientes siguen registradas en el listado de incidencias.

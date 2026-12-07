@@ -299,7 +299,9 @@ export default function Account() {
     </form>
 
   return <main className="access-page">
-    <Link to="/">Volver a la demostración</Link>
+    <nav className="actions" aria-label="Acceso a XIE">
+      <Link to="/">Volver a la demostración</Link><Link to="/ayuda">Ayuda</Link>
+    </nav>
     <h1>Acceso de organizaciones</h1>
     <p><OfflineText />.</p>
     {error && <p role="alert" className="error">{error}</p>}

@@ -106,11 +106,62 @@ test('consulta orientación offline, conserva el catálogo completo tras el diag
   await expect(page.getByRole('heading', { name: 'Consultar excepción de concesión por caudal bajo' })).toBeVisible()
   await expect(page.getByText('La creación de actividades requiere conexión.')).toBeVisible()
   const step = page.getByRole('checkbox').first()
+  await page.setViewportSize({ width: 320, height: 720 })
+  const firstRow = step.locator('..')
+  const [box, number, copy] = await Promise.all([
+    step.boundingBox(), firstRow.locator('span').first().boundingBox(), firstRow.locator('span').last().boundingBox(),
+  ])
+  expect(box!.x + box!.width).toBeLessThan(number!.x)
+  expect(number!.x + number!.width).toBeLessThan(copy!.x)
+  expect(copy!.height).toBeGreaterThan(25)
+  expect(Math.abs(copy!.y - box!.y)).toBeLessThan(6)
+  await expect(page.getByRole('status').filter({ hasText: /^0 de \d+ pasos marcados$/ })).toBeVisible()
   await step.check()
+  await expect(page.getByRole('status').filter({ hasText: /^1 de \d+ pasos marcados$/ })).toBeVisible()
   await page.reload()
   await expect(step).not.toBeChecked()
+  await expect(page.getByRole('status').filter({ hasText: /^0 de \d+ pasos marcados$/ })).toBeVisible()
   await page.getByRole('link', { name: 'Ver en Documentos' }).click()
   await expect(page.getByRole('combobox', { name: 'Categoría', exact: true })).toHaveValue('ambiental')
+})
+
+test('consulta Ayuda desde Inicio, navegación y Acceso, y recarga el tema sin conexión', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText(/Lista para usar sin conexión/)).toBeVisible()
+  await page.getByRole('link', { name: 'Consultar Ayuda' }).click()
+  await expect(page.getByRole('heading', { name: 'Ayuda', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click()
+  const more = page.getByRole('link', { name: 'Más', exact: true })
+  if (await more.isVisible()) await more.click()
+  await page.getByRole('link', { name: 'Ayuda', exact: true }).click()
+  await page.getByRole('link', { name: 'Acceso de organizaciones' }).click()
+  await page.getByRole('link', { name: 'Ayuda', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Buscar en Ayuda' }).fill('SAFARI instalacion')
+  await expect(page.getByText('1 tema', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: /^Instalación/ }).click()
+  await expect(page.getByRole('heading', { name: 'Safari en iPhone' })).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Instalación', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 720 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.getByRole('link', { name: 'Volver a Ayuda' }).click()
+  await expect(page.getByRole('searchbox')).toBeVisible()
+})
+
+test('distingue los eventos de hoy y permite volver al mes y cerrar el detalle', async ({ page }) => {
+  await page.goto('/obligaciones')
+  await expect(page.locator('dt').filter({ hasText: /^Vence hoy$/ }).locator('..').locator('dd')).toHaveText('1')
+  const today = page.getByRole('button', { name: 'Hoy', exact: true })
+  const month = page.getByRole('button', { name: 'Ver todo el mes', exact: true })
+  await today.click()
+  await expect(today).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.calendar-state')).toHaveText('Vence hoy')
+  await page.getByRole('button', { name: 'Ver detalle' }).click()
+  await page.getByRole('button', { name: 'Ocultar detalle' }).click()
+  await expect(page.getByRole('button', { name: 'Ver detalle' })).toHaveAttribute('aria-expanded', 'false')
+  await month.click()
+  await expect(month).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('conserva un borrador sin presentar la lectura bajo una unidad nueva', async ({ page }) => {
@@ -270,7 +321,7 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
   }
   const sections = hosting.headers.find(rule => rule.source.startsWith('/:section('))
   const sectionNames = sections?.source.match(/\(([^)]+)\)/)?.[1].split('|')
-  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas', 'obligaciones', 'orientacion']))
+  expect(sectionNames).toEqual(expect.arrayContaining(['documentos', 'mas', 'obligaciones', 'orientacion', 'ayuda']))
   expect(sections?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache' })
   const noWorker = await browser.newContext({ baseURL, serviceWorkers: 'block' })
   try {
@@ -281,6 +332,8 @@ test('sirve las rutas profundas y los artefactos instalables del build', async (
       ['/obligaciones', '/obligaciones', 'Obligaciones'],
       ['/orientacion', '/orientacion', 'Orientación'],
       ['/orientacion/proc-pqr-atencion', '/orientacion/:id', 'Organizar peticiones, quejas y recursos'],
+      ['/ayuda', '/ayuda/:path*', 'Ayuda'],
+      ['/ayuda/instalacion', '/ayuda/:path*', 'Instalación'],
     ]) {
       expect(hosting.rewrites).toContainEqual({ source, destination: '/index.html' })
       const entry = await noWorker.newPage()

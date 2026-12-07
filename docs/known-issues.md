@@ -76,13 +76,13 @@ La mejora conserva el cierre en `pagehide`, la expiración y la sesión remota e
 
 Quedan pendientes, sin bloquear el siguiente incremento, el truncamiento de nombres largos en los selectores de acueducto y planta, la compactación del encabezado autenticado, la repetición de contexto antes de los formularios, la terminología técnica, la concordancia de singular y plural en los contadores y la paginación de PDF.
 
-## Mejoras visuales del calendario pendientes de TASK-012
+## Mejoras visuales del calendario
 
-Quedan pendientes los indicadores de estado con texto y color, el contador **Vence hoy**, la separación de **Hoy** y **Ver todo el mes**, el resumen accesible de vencidas de meses anteriores, los datos de versión y fechas en el detalle, y la etiqueta **Ocultar detalle** al expandir. BUG-002 sigue abierto. [Validación del calendario](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012)
+TASK-010 incorpora los indicadores de estado con texto y color, el contador **Vence hoy**, dos controles separados para **Hoy** y **Ver todo el mes**, y la etiqueta **Ocultar detalle** al expandir. Quedan para TASK-012 el resumen accesible de vencidas de meses anteriores y los datos de versión, creación y última actualización en el detalle. [Validación del calendario](validation/hosted-obligations-calendar-2026-12-06.md#mejoras-pendientes-de-task-012)
 
-## Mejora visual de Orientación pendiente de TASK-012
+## Mejora visual de Orientación
 
-En iPhone, las casillas se superponen con la numeración de los pasos de preparación y se desalinean con textos de varias líneas. El responsable no comunicó fallos funcionales. Se propone una fila por paso, con casilla, numeración y texto alineados, y un contador de progreso temporal. [Validación de Orientación](validation/hosted-administrative-guidance-2026-12-06.md#mejora-visual-pendiente-de-task-012)
+El responsable reportó superposición de casillas con la numeración y desalineación en textos de varias líneas en iPhone. TASK-010 incorpora filas con casilla, numeración y texto alineados, y un contador de progreso temporal. La regresión automatizada verifica la alineación y el reinicio del progreso. La comprobación física en iPhone queda pendiente. [Validación de Orientación](validation/hosted-administrative-guidance-2026-12-06.md#mejora-visual-pendiente-de-task-012)
 
 ## TECH-001 — Advertencias de dependencias
 
